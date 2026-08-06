@@ -6,6 +6,14 @@
 <title>MOON ⋆ EMMA ｜ 旅費帳本</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- ============================================================
+  Firebase（雲端同步用）— 使用 compat SDK，不需要打包工具
+============================================================ -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+
 <style>
   :root{
     --paper:#FBF8F2;
@@ -20,6 +28,8 @@
     --settle:#4C7A64;
     --settle-soft:#E4EFE8;
     --danger:#A9503A;
+    --warn:#A9762F;
+    --warn-soft:#F6EEDC;
     --shadow: 0 1px 0 rgba(38,36,30,.06);
   }
 
@@ -38,8 +48,47 @@
   .wrap{
     max-width: 640px;
     margin: 0 auto;
-    padding: 28px 18px 80px;
+    padding: 20px 18px 80px;
   }
+
+  /* ---------- Connection bar ---------- */
+  .conn-bar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding: 8px 10px;
+    margin-bottom: 14px;
+    font-size: 12px;
+  }
+  .conn-dot{
+    width:8px; height:8px; border-radius:50%;
+    background: var(--ink-soft);
+    flex-shrink:0;
+  }
+  .conn-dot.online{ background: var(--settle); }
+  .conn-dot.offline{ background: var(--warn); }
+  .conn-text{ flex:1; color: var(--ink-soft); font-family:'IBM Plex Mono', monospace; font-size:11px; }
+  .conn-text b{ color: var(--ink); font-weight:600; }
+  .conn-link{
+    background:none; border:none; color:var(--moon); font-size:11.5px;
+    font-family:'Noto Sans TC', sans-serif; cursor:pointer; text-decoration:underline;
+    padding:2px 4px; flex-shrink:0;
+  }
+  .conn-warn{
+    display:none;
+    background: var(--warn-soft);
+    border: 1px solid var(--warn);
+    color: #6B4E1A;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    font-size: 12px;
+    line-height:1.6;
+  }
+  .conn-warn.show{ display:block; }
 
   /* ---------- Header ---------- */
   header{
@@ -171,10 +220,12 @@
     transition: transform .06s ease, opacity .15s ease;
   }
   .btn:active{ transform: scale(.97); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
   .btn-primary{ background: var(--ink); color:#fff; }
   .btn-settle{ background: var(--settle); color:#fff; }
   .btn-block{ width:100%; margin-top:14px; }
   .btn-ghost{ background:transparent; color:var(--ink-soft); border:1px solid var(--line); }
+  .btn-sm{ padding:7px 12px; font-size:12.5px; }
 
   /* ---------- Expense list ---------- */
   .expense-row{
@@ -350,6 +401,16 @@
 <body>
 <div class="wrap">
 
+  <!-- Connection bar -->
+  <div class="conn-bar">
+    <span class="conn-dot" id="connDot"></span>
+    <span class="conn-text" id="connText">初始化中…</span>
+    <button class="conn-link" id="connChangeBtn">切換房間代碼</button>
+  </div>
+  <div class="conn-warn" id="connWarn">
+    ⚠ 尚未設定雲端資料庫，目前資料僅儲存在「此瀏覽器」，MOON 與 EMMA 不會看到同一份資料。請參考 <b>SETUP.md</b> 教學設定 Firebase 後即可雙方同步。
+  </div>
+
   <header>
     <div>
       <p class="title"><span class="m">MOON</span><span class="sep">⋆</span><span class="e">EMMA</span></p>
@@ -423,7 +484,7 @@
     <div id="historyList"></div>
   </div>
 
-  <footer>MOON ⋆ EMMA TRAVEL LEDGER — 本機儲存 · 資料僅存於此瀏覽器</footer>
+  <footer>MOON ⋆ EMMA TRAVEL LEDGER</footer>
 </div>
 
 <!-- Settle modal -->
@@ -446,44 +507,162 @@
   </div>
 </div>
 
+<!-- Room code modal -->
+<div class="modal-overlay" id="roomModalOverlay">
+  <div class="modal">
+    <h3>房間代碼</h3>
+    <p>MOON 與 EMMA 只要輸入「同一組房間代碼」，就會看到同一份雲端資料。建議使用不容易被猜到的代碼（例如行程英文名＋數字）。</p>
+    <div class="field">
+      <label for="roomInput">房間代碼</label>
+      <input type="text" id="roomInput" placeholder="例如：tokyo2026-me">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="roomCancel">取消</button>
+      <button class="btn btn-primary" id="roomConfirm">連線</button>
+    </div>
+  </div>
+</div>
+
 <script>
-  const LS_EXPENSES = 'moonEmmaExpenses';
-  const LS_SETTLEMENTS = 'moonEmmaSettlements';
-  const LS_BANNER = 'moonEmmaLastBanner';
+/* ============================================================
+   ① Firebase 設定 — 請依照 SETUP.md 的教學，
+      到你自己的 Firebase 專案「複製貼上」這個物件即可。
+      在你貼上「真正的」設定之前，網站會自動以「僅本機儲存」
+      模式運作，不會出錯，但 MOON / EMMA 不會共用同一份資料。
+   ============================================================ */
+  const firebaseConfig = {
+  apiKey: "AIzaSyDqPguXTcIV2YzCPc5JgPQG6iD_mK6jrPI",
+  authDomain: "moon-emma-ledger.firebaseapp.com",
+  projectId: "moon-emma-ledger",
+  storageBucket: "moon-emma-ledger.firebasestorage.app",
+  messagingSenderId: "121501552704",
+  appId: "1:121501552704:web:dfc4a990d62c459c464fa5",
+  measurementId: "G-JPP6HW96JR"
+};
+
+  const isFirebaseConfigured = firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
 
   const $ = (id) => document.getElementById(id);
+  const LS_ROOM = 'moonEmmaRoomCode';
+  const LS_LOCAL_STATE = 'moonEmmaLocalState';
 
-  function loadExpenses(){
-    try { return JSON.parse(localStorage.getItem(LS_EXPENSES)) || []; }
-    catch(e){ return []; }
+  let db = null;
+  let docRef = null;
+  let unsubscribe = null;
+  let state = { expenses: [], settlements: [], lastBanner: null };
+  let roomCode = localStorage.getItem(LS_ROOM) || '';
+
+  /* ---------- Firebase init ---------- */
+  if(isFirebaseConfigured){
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    firebase.auth().signInAnonymously().catch(err=>{
+      console.error('匿名登入失敗', err);
+      setConn('offline', '雲端連線失敗（驗證錯誤）');
+    });
+  } else {
+    $('connWarn').classList.add('show');
   }
-  function saveExpenses(list){ localStorage.setItem(LS_EXPENSES, JSON.stringify(list)); }
 
-  function loadSettlements(){
-    try { return JSON.parse(localStorage.getItem(LS_SETTLEMENTS)) || []; }
-    catch(e){ return []; }
-  }
-  function saveSettlements(list){ localStorage.setItem(LS_SETTLEMENTS, JSON.stringify(list)); }
-
-  function fmt(n){
-    return '$' + Math.round(n).toLocaleString('en-US');
+  function setConn(mode, text){
+    const dot = $('connDot');
+    dot.classList.remove('online','offline');
+    if(mode) dot.classList.add(mode);
+    $('connText').textContent = text;
   }
 
-  function todayStr(){
-    const d = new Date();
-    return d.toISOString().slice(0,10);
+  function loadLocalState(){
+    try { return JSON.parse(localStorage.getItem(LS_LOCAL_STATE)) || { expenses: [], settlements: [], lastBanner: null }; }
+    catch(e){ return { expenses: [], settlements: [], lastBanner: null }; }
+  }
+  function saveLocalState(){
+    localStorage.setItem(LS_LOCAL_STATE, JSON.stringify(state));
   }
 
+  function connectRoom(code){
+    roomCode = code.trim();
+    if(!roomCode) return;
+    localStorage.setItem(LS_ROOM, roomCode);
+
+    if(unsubscribe) unsubscribe();
+
+    if(isFirebaseConfigured && db){
+      setConn(null, '連線中…');
+      docRef = db.collection('ledgers').doc(roomCode);
+      unsubscribe = docRef.onSnapshot(snap => {
+        if(snap.exists){
+          const data = snap.data();
+          state = {
+            expenses: data.expenses || [],
+            settlements: data.settlements || [],
+            lastBanner: data.lastBanner || null
+          };
+        } else {
+          state = { expenses: [], settlements: [], lastBanner: null };
+          docRef.set(state).catch(err=>console.error(err));
+        }
+        setConn('online', `雲端已連線 · 房間「${roomCode}」`);
+        render();
+      }, err => {
+        console.error(err);
+        setConn('offline', '雲端連線失敗，改用本機資料');
+        state = loadLocalState();
+        render();
+      });
+    } else {
+      state = loadLocalState();
+      setConn('offline', `本機模式 · 房間「${roomCode}」`);
+      render();
+    }
+  }
+
+  function persist(){
+    if(isFirebaseConfigured && docRef){
+      docRef.set(state, {merge:true}).catch(err=>{
+        console.error(err);
+        setConn('offline', '雲端寫入失敗，請檢查網路');
+      });
+    } else {
+      saveLocalState();
+    }
+  }
+
+  /* ---------- Room modal ---------- */
+  function openRoomModal(prefill){
+    $('roomInput').value = prefill || '';
+    $('roomModalOverlay').classList.add('show');
+  }
+  $('connChangeBtn').addEventListener('click', () => openRoomModal(roomCode));
+  $('roomCancel').addEventListener('click', () => {
+    if(!roomCode){ return; } // must pick one on first load
+    $('roomModalOverlay').classList.remove('show');
+  });
+  $('roomConfirm').addEventListener('click', () => {
+    const val = $('roomInput').value.trim();
+    if(!val) { $('roomInput').focus(); return; }
+    $('roomModalOverlay').classList.remove('show');
+    connectRoom(val);
+  });
+
+  /* ---------- Helpers ---------- */
+  function fmt(n){ return '$' + Math.round(n).toLocaleString('en-US'); }
+  function todayStr(){ return new Date().toISOString().slice(0,10); }
   function dateLabel(iso){
     if(!iso) return '';
     const [y,m,d] = iso.split('-');
     return `${m}/${d}`;
   }
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, m => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[m]));
+  }
 
   $('fDate').value = todayStr();
 
+  /* ---------- Render ---------- */
   function render(){
-    const expenses = loadExpenses();
+    const expenses = state.expenses || [];
     const list = $('expenseList');
     list.innerHTML = '';
 
@@ -502,10 +681,8 @@
         `;
         list.appendChild(row);
       });
-      // fix grid for delete button column by wrapping amount+del together isn't needed; adjust via CSS grid columns count
     }
 
-    // totals
     const moonTotal = expenses.filter(e=>e.payer==='MOON').reduce((s,e)=>s+Number(e.amount),0);
     const emmaTotal = expenses.filter(e=>e.payer==='EMMA').reduce((s,e)=>s+Number(e.amount),0);
     const moonCount = expenses.filter(e=>e.payer==='MOON').length;
@@ -516,8 +693,7 @@
     $('moonCount').textContent = moonCount + ' 筆';
     $('emmaCount').textContent = emmaCount + ' 筆';
 
-    const total = moonTotal + emmaTotal;
-    const diff = moonTotal - emmaTotal; // positive: EMMA owes MOON
+    const diff = moonTotal - emmaTotal;
     const half = Math.abs(diff) / 2;
 
     const settleResult = $('settleResult');
@@ -541,7 +717,6 @@
       settleBtn.disabled = false;
     }
 
-    // range label
     if(expenses.length){
       const dates = expenses.map(e=>e.date).sort();
       $('rangeLabel').textContent = `${dateLabel(dates[0])} – ${dateLabel(dates[dates.length-1])} · ${expenses.length} 筆`;
@@ -549,8 +724,7 @@
       $('rangeLabel').textContent = '尚無紀錄';
     }
 
-    // history
-    const settlements = loadSettlements();
+    const settlements = state.settlements || [];
     const historyCard = $('historyCard');
     const historyList = $('historyList');
     if(settlements.length){
@@ -569,45 +743,34 @@
       historyCard.style.display = 'none';
     }
 
-    // persistent banner for the most recent settlement (if user hasn't added new expenses since)
-    const lastBanner = JSON.parse(localStorage.getItem(LS_BANNER) || 'null');
-    if(lastBanner && expenses.length === 0){
+    if(state.lastBanner && expenses.length === 0){
       $('settledBanner').classList.add('show');
-      $('settledText').textContent = lastBanner.text;
+      $('settledText').textContent = state.lastBanner.text;
     } else {
       $('settledBanner').classList.remove('show');
     }
   }
 
-  function escapeHtml(str){
-    return String(str).replace(/[&<>"']/g, m => ({
-      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-    }[m]));
-  }
-
+  /* ---------- Actions ---------- */
   $('addBtn').addEventListener('click', () => {
     const date = $('fDate').value || todayStr();
     const item = $('fItem').value.trim();
     const amount = Number($('fAmount').value);
     const payer = $('fPayer').value;
 
-    if(!amount || amount <= 0){
-      $('fAmount').focus();
-      return;
-    }
+    if(!amount || amount <= 0){ $('fAmount').focus(); return; }
 
-    const expenses = loadExpenses();
-    expenses.push({
+    state.expenses = state.expenses || [];
+    state.expenses.push({
       id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
       date, item, amount, payer
     });
-    saveExpenses(expenses);
-    localStorage.removeItem(LS_BANNER);
+    state.lastBanner = null;
+    persist();
 
     $('fItem').value = '';
     $('fAmount').value = '';
     $('fItem').focus();
-
     render();
   });
 
@@ -615,20 +778,17 @@
     const btn = e.target.closest('.exp-del');
     if(!btn) return;
     const id = btn.dataset.id;
-    const expenses = loadExpenses().filter(x => x.id !== id);
-    saveExpenses(expenses);
+    state.expenses = (state.expenses || []).filter(x => x.id !== id);
+    persist();
     render();
   });
 
-  // Settle modal
   $('settleBtn').addEventListener('click', () => {
     $('settleDate').value = todayStr();
     $('settleAccount').value = '';
     $('modalOverlay').classList.add('show');
   });
-  $('modalCancel').addEventListener('click', () => {
-    $('modalOverlay').classList.remove('show');
-  });
+  $('modalCancel').addEventListener('click', () => $('modalOverlay').classList.remove('show'));
   $('modalOverlay').addEventListener('click', (e) => {
     if(e.target === $('modalOverlay')) $('modalOverlay').classList.remove('show');
   });
@@ -636,12 +796,9 @@
   $('modalConfirm').addEventListener('click', () => {
     const account = $('settleAccount').value.trim();
     const settleDate = $('settleDate').value || todayStr();
-    if(!account){
-      $('settleAccount').focus();
-      return;
-    }
+    if(!account){ $('settleAccount').focus(); return; }
 
-    const expenses = loadExpenses();
+    const expenses = state.expenses || [];
     const moonTotal = expenses.filter(e=>e.payer==='MOON').reduce((s,e)=>s+Number(e.amount),0);
     const emmaTotal = expenses.filter(e=>e.payer==='EMMA').reduce((s,e)=>s+Number(e.amount),0);
     const diff = moonTotal - emmaTotal;
@@ -652,25 +809,27 @@
     const [y,m,d] = settleDate.split('-');
     const settleDateLabel = `${Number(m)}月${Number(d)}日`;
 
-    const settlements = loadSettlements();
-    settlements.push({
+    state.settlements = state.settlements || [];
+    state.settlements.push({
       id: Date.now().toString(36),
       from, to, amount: half,
       settleDate, settleDateLabel, account
     });
-    saveSettlements(settlements);
+    state.lastBanner = { text: `於${settleDateLabel}支付於${account}` };
+    state.expenses = [];
 
-    const bannerText = `於${settleDateLabel}支付於${account}`;
-    localStorage.setItem(LS_BANNER, JSON.stringify({text: bannerText}));
-
-    // archive: clear current round's expenses
-    saveExpenses([]);
-
+    persist();
     $('modalOverlay').classList.remove('show');
     render();
   });
 
-  render();
+  /* ---------- Boot ---------- */
+  if(roomCode){
+    connectRoom(roomCode);
+  } else {
+    setConn(null, '尚未設定房間代碼');
+    openRoomModal('');
+  }
 </script>
 </body>
 </html>
