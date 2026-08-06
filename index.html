@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOON ⋆ EMMA ｜ 旅費帳本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FBF8F2;
+    --paper-2:#F3EEE2;
+    --ink:#26241E;
+    --ink-soft:#6B6656;
+    --line:#DAD2BE;
+    --moon:#33526F;
+    --moon-soft:#E5ECF1;
+    --emma:#B9812E;
+    --emma-soft:#F5EADA;
+    --settle:#4C7A64;
+    --settle-soft:#E4EFE8;
+    --danger:#A9503A;
+    --shadow: 0 1px 0 rgba(38,36,30,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Noto Sans TC', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(38,36,30,.05) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+
+  .wrap{
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 28px 18px 80px;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom: 22px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .title{
+    font-family:'Noto Serif TC', serif;
+    font-weight:700;
+    font-size: 24px;
+    letter-spacing: .02em;
+    margin:0;
+  }
+  .title .sep{ color: var(--ink-soft); font-weight:400; padding:0 6px;}
+  .title .m{color:var(--moon);}
+  .title .e{color:var(--emma);}
+  .subtitle{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    margin-top:4px;
+    letter-spacing:.03em;
+  }
+  .badge-count{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+    text-align:right;
+    white-space:nowrap;
+  }
+
+  /* ---------- Settle banner ---------- */
+  .settled-banner{
+    display:none;
+    background: var(--settle-soft);
+    border: 1px solid var(--settle);
+    color: #2E4A3D;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    font-size: 13.5px;
+    line-height:1.6;
+    position:relative;
+  }
+  .settled-banner.show{display:flex; align-items:center; gap:10px;}
+  .settled-banner .stamp{
+    font-family:'Noto Serif TC', serif;
+    font-weight:700;
+    border:2px solid #2E4A3D;
+    color:#2E4A3D;
+    border-radius:6px;
+    padding:2px 8px;
+    font-size:12px;
+    transform:rotate(-6deg);
+    flex-shrink:0;
+  }
+
+  /* ---------- Card ---------- */
+  .card{
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow);
+  }
+  .card h2{
+    font-family:'Noto Serif TC', serif;
+    font-size: 15px;
+    margin: 0 0 14px;
+    color: var(--ink);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .card h2 .num{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:#fff;
+    background:var(--ink);
+    border-radius:20px;
+    width:18px;height:18px;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+
+  /* ---------- Form ---------- */
+  .form-grid{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .field{ display:flex; flex-direction:column; gap:5px; }
+  .field.full{ grid-column: 1 / -1; }
+  label{
+    font-size: 11px;
+    color: var(--ink-soft);
+    letter-spacing:.03em;
+  }
+  input[type=text], input[type=date], input[type=number], select{
+    font-family:'Noto Sans TC', sans-serif;
+    font-size: 14.5px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    outline:none;
+    width:100%;
+  }
+  input:focus, select:focus{
+    border-color: var(--ink);
+    box-shadow: 0 0 0 3px rgba(38,36,30,.08);
+  }
+  select{appearance:none; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0L5 6L10 0' fill='none' stroke='%2326241E' stroke-width='1.4'/></svg>"); background-repeat:no-repeat; background-position:right 10px center; padding-right:26px;}
+
+  .btn{
+    font-family:'Noto Sans TC', sans-serif;
+    font-weight:700;
+    font-size: 13.5px;
+    border:none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    cursor:pointer;
+    letter-spacing:.02em;
+    transition: transform .06s ease, opacity .15s ease;
+  }
+  .btn:active{ transform: scale(.97); }
+  .btn-primary{ background: var(--ink); color:#fff; }
+  .btn-settle{ background: var(--settle); color:#fff; }
+  .btn-block{ width:100%; margin-top:14px; }
+  .btn-ghost{ background:transparent; color:var(--ink-soft); border:1px solid var(--line); }
+
+  /* ---------- Expense list ---------- */
+  .expense-row{
+    display:grid;
+    grid-template-columns: 74px 1fr auto auto;
+    align-items:center;
+    gap: 10px;
+    padding: 11px 4px;
+    border-bottom: 1px dashed var(--line);
+    font-size: 13.5px;
+  }
+  .expense-row:last-child{ border-bottom:none; }
+  .exp-date{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--ink-soft); }
+  .exp-item{ color: var(--ink); }
+  .exp-payer{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    font-weight:600;
+    padding: 3px 8px;
+    border-radius: 20px;
+    white-space:nowrap;
+  }
+  .exp-payer.MOON{ background:var(--moon-soft); color:var(--moon); }
+  .exp-payer.EMMA{ background:var(--emma-soft); color:var(--emma); }
+  .exp-amount{ font-family:'IBM Plex Mono', monospace; font-weight:600; text-align:right; }
+  .exp-del{
+    background:none; border:none; cursor:pointer;
+    color: var(--ink-soft); font-size: 15px; padding:2px 4px; line-height:1;
+  }
+  .exp-del:hover{ color: var(--danger); }
+  .empty-state{
+    text-align:center;
+    color: var(--ink-soft);
+    font-size: 13px;
+    padding: 26px 10px;
+    line-height:1.7;
+  }
+
+  /* ---------- Boarding-pass summary ---------- */
+  .pass{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow: var(--shadow);
+    margin-bottom:18px;
+  }
+  .pass-top{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .pass-side{
+    padding: 20px 18px;
+  }
+  .pass-side.moon{ background: var(--moon-soft); }
+  .pass-side.emma{ background: var(--emma-soft); }
+  .pass-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  .pass-side.moon .pass-label{ color: var(--moon); }
+  .pass-side.emma .pass-label{ color: var(--emma); }
+  .pass-amount{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 22px;
+    font-weight:600;
+  }
+  .pass-sub{
+    font-size:11px;
+    color: var(--ink-soft);
+    margin-top:4px;
+  }
+
+  .perforation{
+    position:relative;
+    height: 0;
+    border-top: 1.5px dashed var(--line);
+  }
+  .perforation::before, .perforation::after{
+    content:'';
+    position:absolute;
+    top:-9px;
+    width:18px; height:18px;
+    background: var(--paper);
+    border-radius:50%;
+  }
+  .perforation::before{ left:-9px; }
+  .perforation::after{ right:-9px; }
+
+  .pass-bottom{
+    padding: 18px;
+    text-align:center;
+  }
+  .settle-line{
+    font-family:'Noto Serif TC', serif;
+    font-size: 16px;
+    line-height:1.6;
+  }
+  .settle-line b{ font-family:'IBM Plex Mono', monospace; font-size:18px; }
+  .settle-line .arrow{ color: var(--ink-soft); margin: 0 6px; }
+  .settle-even{
+    font-family:'Noto Serif TC', serif;
+    font-size: 15px;
+    color: var(--ink-soft);
+  }
+
+  /* ---------- History ---------- */
+  .history-item{
+    padding: 10px 4px;
+    border-bottom: 1px dashed var(--line);
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .history-item:last-child{border-bottom:none;}
+  .history-item .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    display:none;
+    position:fixed; inset:0;
+    background: rgba(38,36,30,.45);
+    align-items:center; justify-content:center;
+    padding: 20px;
+    z-index: 50;
+  }
+  .modal-overlay.show{ display:flex; }
+  .modal{
+    background:#fff;
+    border-radius:14px;
+    padding: 22px;
+    width: 100%;
+    max-width: 360px;
+  }
+  .modal h3{
+    font-family:'Noto Serif TC', serif;
+    margin:0 0 4px;
+    font-size:17px;
+  }
+  .modal p{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    margin: 0 0 16px;
+    line-height:1.6;
+  }
+  .modal .field{ margin-bottom:12px; }
+  .modal-actions{
+    display:flex; gap:10px; margin-top: 6px;
+  }
+  .modal-actions .btn{ flex:1; }
+
+  footer{
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--ink-soft);
+    margin-top: 30px;
+    letter-spacing:.03em;
+  }
+
+  @media (max-width: 420px){
+    .form-grid{ grid-template-columns: 1fr; }
+    .expense-row{ grid-template-columns: 60px 1fr auto auto; font-size:12.5px; }
+    .pass-amount{ font-size:19px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <p class="title"><span class="m">MOON</span><span class="sep">⋆</span><span class="e">EMMA</span></p>
+      <p class="subtitle">TRAVEL LEDGER · 旅費平分帳本</p>
+    </div>
+    <div class="badge-count" id="rangeLabel">尚無紀錄</div>
+  </header>
+
+  <div class="settled-banner" id="settledBanner">
+    <span class="stamp">✓ 已結清</span>
+    <span id="settledText"></span>
+  </div>
+
+  <!-- Add expense -->
+  <div class="card">
+    <h2><span class="num">1</span>新增一筆花費</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="fDate">日期</label>
+        <input type="date" id="fDate">
+      </div>
+      <div class="field">
+        <label for="fPayer">付款人</label>
+        <select id="fPayer">
+          <option value="MOON">MOON</option>
+          <option value="EMMA">EMMA</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label for="fItem">花費項目</label>
+        <input type="text" id="fItem" placeholder="例如：晚餐、計程車、住宿…">
+      </div>
+      <div class="field full">
+        <label for="fAmount">付款金額</label>
+        <input type="number" id="fAmount" placeholder="0" min="0" step="1">
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" id="addBtn">加入這筆紀錄</button>
+  </div>
+
+  <!-- Expense list -->
+  <div class="card">
+    <h2><span class="num">2</span>本次紀錄明細</h2>
+    <div id="expenseList"></div>
+  </div>
+
+  <!-- Summary / boarding pass -->
+  <div class="pass">
+    <div class="pass-top">
+      <div class="pass-side moon">
+        <div class="pass-label">MOON 已付</div>
+        <div class="pass-amount" id="moonTotal">$0</div>
+        <div class="pass-sub" id="moonCount">0 筆</div>
+      </div>
+      <div class="pass-side emma">
+        <div class="pass-label">EMMA 已付</div>
+        <div class="pass-amount" id="emmaTotal">$0</div>
+        <div class="pass-sub" id="emmaCount">0 筆</div>
+      </div>
+    </div>
+    <div class="perforation"></div>
+    <div class="pass-bottom">
+      <div id="settleResult" class="settle-even">目前尚無花費紀錄</div>
+      <button class="btn btn-settle btn-block" id="settleBtn" disabled>已支付完成</button>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card" id="historyCard" style="display:none;">
+    <h2><span class="num">✓</span>結清歷史</h2>
+    <div id="historyList"></div>
+  </div>
+
+  <footer>MOON ⋆ EMMA TRAVEL LEDGER — 本機儲存 · 資料僅存於此瀏覽器</footer>
+</div>
+
+<!-- Settle modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>確認結清</h3>
+    <p id="modalDesc">請輸入實際支付的日期與收款帳戶，確認後這筆紀錄將標記為已結清。</p>
+    <div class="field">
+      <label for="settleDate">支付日期</label>
+      <input type="date" id="settleDate">
+    </div>
+    <div class="field">
+      <label for="settleAccount">支付於（帳戶／方式）</label>
+      <input type="text" id="settleAccount" placeholder="例如：MOON 國泰帳戶、LINE Pay…">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modalCancel">取消</button>
+      <button class="btn btn-settle" id="modalConfirm">確認已支付</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const LS_EXPENSES = 'moonEmmaExpenses';
+  const LS_SETTLEMENTS = 'moonEmmaSettlements';
+  const LS_BANNER = 'moonEmmaLastBanner';
+
+  const $ = (id) => document.getElementById(id);
+
+  function loadExpenses(){
+    try { return JSON.parse(localStorage.getItem(LS_EXPENSES)) || []; }
+    catch(e){ return []; }
+  }
+  function saveExpenses(list){ localStorage.setItem(LS_EXPENSES, JSON.stringify(list)); }
+
+  function loadSettlements(){
+    try { return JSON.parse(localStorage.getItem(LS_SETTLEMENTS)) || []; }
+    catch(e){ return []; }
+  }
+  function saveSettlements(list){ localStorage.setItem(LS_SETTLEMENTS, JSON.stringify(list)); }
+
+  function fmt(n){
+    return '$' + Math.round(n).toLocaleString('en-US');
+  }
+
+  function todayStr(){
+    const d = new Date();
+    return d.toISOString().slice(0,10);
+  }
+
+  function dateLabel(iso){
+    if(!iso) return '';
+    const [y,m,d] = iso.split('-');
+    return `${m}/${d}`;
+  }
+
+  $('fDate').value = todayStr();
+
+  function render(){
+    const expenses = loadExpenses();
+    const list = $('expenseList');
+    list.innerHTML = '';
+
+    if(expenses.length === 0){
+      list.innerHTML = '<div class="empty-state">還沒有任何紀錄<br>從上方新增這趟旅行的第一筆花費吧</div>';
+    } else {
+      expenses.slice().reverse().forEach(exp => {
+        const row = document.createElement('div');
+        row.className = 'expense-row';
+        row.innerHTML = `
+          <span class="exp-date">${dateLabel(exp.date)}</span>
+          <span class="exp-item">${escapeHtml(exp.item || '（未命名項目）')}</span>
+          <span class="exp-payer ${exp.payer}">${exp.payer}</span>
+          <span class="exp-amount">${fmt(exp.amount)}</span>
+          <button class="exp-del" data-id="${exp.id}" title="刪除">✕</button>
+        `;
+        list.appendChild(row);
+      });
+      // fix grid for delete button column by wrapping amount+del together isn't needed; adjust via CSS grid columns count
+    }
+
+    // totals
+    const moonTotal = expenses.filter(e=>e.payer==='MOON').reduce((s,e)=>s+Number(e.amount),0);
+    const emmaTotal = expenses.filter(e=>e.payer==='EMMA').reduce((s,e)=>s+Number(e.amount),0);
+    const moonCount = expenses.filter(e=>e.payer==='MOON').length;
+    const emmaCount = expenses.filter(e=>e.payer==='EMMA').length;
+
+    $('moonTotal').textContent = fmt(moonTotal);
+    $('emmaTotal').textContent = fmt(emmaTotal);
+    $('moonCount').textContent = moonCount + ' 筆';
+    $('emmaCount').textContent = emmaCount + ' 筆';
+
+    const total = moonTotal + emmaTotal;
+    const diff = moonTotal - emmaTotal; // positive: EMMA owes MOON
+    const half = Math.abs(diff) / 2;
+
+    const settleResult = $('settleResult');
+    const settleBtn = $('settleBtn');
+
+    if(expenses.length === 0){
+      settleResult.className = 'settle-even';
+      settleResult.textContent = '目前尚無花費紀錄';
+      settleBtn.disabled = true;
+    } else if(Math.round(half) === 0){
+      settleResult.className = 'settle-even';
+      settleResult.textContent = '雙方花費相等，款項兩平 🎉';
+      settleBtn.disabled = true;
+    } else if(diff > 0){
+      settleResult.className = 'settle-line';
+      settleResult.innerHTML = `<span class="e">EMMA</span><span class="arrow">→</span><span class="m">MOON</span><br>需支付 <b>${fmt(half)}</b>`;
+      settleBtn.disabled = false;
+    } else {
+      settleResult.className = 'settle-line';
+      settleResult.innerHTML = `<span class="m">MOON</span><span class="arrow">→</span><span class="e">EMMA</span><br>需支付 <b>${fmt(half)}</b>`;
+      settleBtn.disabled = false;
+    }
+
+    // range label
+    if(expenses.length){
+      const dates = expenses.map(e=>e.date).sort();
+      $('rangeLabel').textContent = `${dateLabel(dates[0])} – ${dateLabel(dates[dates.length-1])} · ${expenses.length} 筆`;
+    } else {
+      $('rangeLabel').textContent = '尚無紀錄';
+    }
+
+    // history
+    const settlements = loadSettlements();
+    const historyCard = $('historyCard');
+    const historyList = $('historyList');
+    if(settlements.length){
+      historyCard.style.display = 'block';
+      historyList.innerHTML = '';
+      settlements.slice().reverse().forEach(s => {
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `
+          <span>${s.from} → ${s.to}，於 ${s.settleDateLabel} 支付於「${escapeHtml(s.account)}」</span>
+          <span class="mono">${fmt(s.amount)}</span>
+        `;
+        historyList.appendChild(item);
+      });
+    } else {
+      historyCard.style.display = 'none';
+    }
+
+    // persistent banner for the most recent settlement (if user hasn't added new expenses since)
+    const lastBanner = JSON.parse(localStorage.getItem(LS_BANNER) || 'null');
+    if(lastBanner && expenses.length === 0){
+      $('settledBanner').classList.add('show');
+      $('settledText').textContent = lastBanner.text;
+    } else {
+      $('settledBanner').classList.remove('show');
+    }
+  }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, m => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[m]));
+  }
+
+  $('addBtn').addEventListener('click', () => {
+    const date = $('fDate').value || todayStr();
+    const item = $('fItem').value.trim();
+    const amount = Number($('fAmount').value);
+    const payer = $('fPayer').value;
+
+    if(!amount || amount <= 0){
+      $('fAmount').focus();
+      return;
+    }
+
+    const expenses = loadExpenses();
+    expenses.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+      date, item, amount, payer
+    });
+    saveExpenses(expenses);
+    localStorage.removeItem(LS_BANNER);
+
+    $('fItem').value = '';
+    $('fAmount').value = '';
+    $('fItem').focus();
+
+    render();
+  });
+
+  $('expenseList').addEventListener('click', (e) => {
+    const btn = e.target.closest('.exp-del');
+    if(!btn) return;
+    const id = btn.dataset.id;
+    const expenses = loadExpenses().filter(x => x.id !== id);
+    saveExpenses(expenses);
+    render();
+  });
+
+  // Settle modal
+  $('settleBtn').addEventListener('click', () => {
+    $('settleDate').value = todayStr();
+    $('settleAccount').value = '';
+    $('modalOverlay').classList.add('show');
+  });
+  $('modalCancel').addEventListener('click', () => {
+    $('modalOverlay').classList.remove('show');
+  });
+  $('modalOverlay').addEventListener('click', (e) => {
+    if(e.target === $('modalOverlay')) $('modalOverlay').classList.remove('show');
+  });
+
+  $('modalConfirm').addEventListener('click', () => {
+    const account = $('settleAccount').value.trim();
+    const settleDate = $('settleDate').value || todayStr();
+    if(!account){
+      $('settleAccount').focus();
+      return;
+    }
+
+    const expenses = loadExpenses();
+    const moonTotal = expenses.filter(e=>e.payer==='MOON').reduce((s,e)=>s+Number(e.amount),0);
+    const emmaTotal = expenses.filter(e=>e.payer==='EMMA').reduce((s,e)=>s+Number(e.amount),0);
+    const diff = moonTotal - emmaTotal;
+    const half = Math.abs(diff) / 2;
+    const from = diff > 0 ? 'EMMA' : 'MOON';
+    const to = diff > 0 ? 'MOON' : 'EMMA';
+
+    const [y,m,d] = settleDate.split('-');
+    const settleDateLabel = `${Number(m)}月${Number(d)}日`;
+
+    const settlements = loadSettlements();
+    settlements.push({
+      id: Date.now().toString(36),
+      from, to, amount: half,
+      settleDate, settleDateLabel, account
+    });
+    saveSettlements(settlements);
+
+    const bannerText = `於${settleDateLabel}支付於${account}`;
+    localStorage.setItem(LS_BANNER, JSON.stringify({text: bannerText}));
+
+    // archive: clear current round's expenses
+    saveExpenses([]);
+
+    $('modalOverlay').classList.remove('show');
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>
