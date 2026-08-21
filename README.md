@@ -1,0 +1,130 @@
+# MOON ⋆ EMMA 旅費帳本
+
+一個給兩人旅行使用的短期「平分費用」記帳網頁：記錄誰付了什麼、多少錢，自動算出旅程結束後誰要付給誰、付多少，並可標記「已支付完成」。可直接部署到 GitHub Pages 公開分享，手機、電腦都能使用。
+
+## 專案結構
+
+```
+├── index.html      網頁主體結構
+├── style.css       版面樣式
+├── script.js       主要邏輯
+└── README.md       本說明文件
+```
+
+## 功能
+
+- 新增花費：日期、項目、金額、付款人（MOON / EMMA 下拉選單）
+- 明細列表：即時顯示所有紀錄，可個別刪除
+- 自動結算：算出 MOON、EMMA 各自付款總額，並算出「誰要付給誰、付多少」
+- 「已支付完成」：輸入實際支付日期與帳戶／方式後，標記這筆紀錄已結清，並歸檔到「結清歷史」
+- **雙方同步**：MOON 與 EMMA 只要輸入同一組「房間代碼」，就會透過 Firebase Firestore 即時看到同一份資料（見下方設定教學）
+- 若尚未設定 Firebase，網站會自動改用「僅本機瀏覽器儲存」模式，介面一樣能正常操作，只是資料不會在兩人之間同步
+
+---
+
+## 雲端同步設定教學（Firebase Firestore）
+
+這份教學會帶你把網站從「只存在自己手機」升級成「MOON 和 EMMA 兩人看到同一份資料」。全程免費、不需要寫後端程式，大約 15 分鐘可以完成。
+
+完成後，兩人只要在網站上輸入**同一組房間代碼**，就會即時看到彼此新增的花費紀錄。
+
+### 步驟一：建立 Firebase 專案
+
+1. 瀏覽器打開 [https://console.firebase.google.com](https://console.firebase.google.com)，用 Google 帳號登入。
+2. 點「新增專案」，輸入專案名稱（例如 `moon-emma-ledger`），一路「繼續」到底，不需要開啟 Google Analytics。
+3. 建立完成後會進入專案主控台。
+
+### 步驟二：建立 Firestore 資料庫
+
+1. 左側選單點「建構」→「Firestore Database」。
+2. 點「建立資料庫」。
+3. 位置選擇離台灣較近的機房，例如 `asia-east1（台灣）`或 `asia-northeast1（東京）`。
+4. 模式選「**正式環境模式（production mode）**」，之後我們會自己設定安全規則。
+
+### 步驟三：設定安全規則
+
+1. 進入 Firestore 後點上方的「規則」分頁。
+2. 把內容整段換成：
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /ledgers/{roomId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+```
+
+3. 點「發布」。
+
+這代表：只要是「已登入（含匿名登入）」的使用者，都能讀寫 `ledgers` 這個集合底下的資料。因為我們接下來會開啟匿名登入，MOON 和 EMMA 打開網站時會自動、無感地取得一個匿名身分，不需要輸入帳號密碼。
+
+> 提醒：這組規則沒有限制「誰能存取哪個房間代碼」，知道房間代碼的人都能讀寫該房間資料。對兩人使用的旅費帳本來說已經足夠，只要**房間代碼不要取得太簡單**（不要用 `1234`、`test` 這種），並且不要公開分享出去即可。
+>
+> 若之後想在同一個 Firebase 專案裡加其他小工具，只要程式碼用不同的 `collection('新名稱')`，就在規則裡「多加一段」`match /新名稱/{id} { allow read, write: if request.auth != null; }`，不需要動到原本 `ledgers` 那段。
+
+### 步驟四：啟用匿名登入
+
+1. 左側選單點「建構」→「Authentication」。
+2. 點「開始使用」。
+3. 在「Sign-in method」分頁，找到「匿名」，點進去選「啟用」，儲存。
+
+### 步驟五：取得網站設定值（Firebase Config）
+
+1. 點左上角齒輪圖示 →「專案設定」。
+2. 往下捲到「你的應用程式」，點 `</>`（網頁）圖示新增一個網頁應用程式。
+3. 應用程式暱稱隨意填（例如 `web`），不需要勾選 Firebase Hosting，點「註冊應用程式」。
+4. 這時畫面會出現一段程式碼，裡面有一個 `firebaseConfig` 物件，長得像這樣：
+
+```js
+const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "moon-emma-ledger.firebaseapp.com",
+  projectId: "moon-emma-ledger",
+  storageBucket: "moon-emma-ledger.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abc123"
+};
+```
+
+5. 把這 6 行的值**完整複製**下來。
+
+### 步驟六：貼到 script.js
+
+1. 用文字編輯器（記事本、VS Code 都可以）打開 `script.js`。
+2. 檔案最上方就是這段：
+
+```js
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+```
+
+3. 把六個值換成你在步驟五複製的內容，存檔。
+
+存檔後，網站上方的連線列會從「⚠ 尚未設定雲端資料庫」變成正常運作，兩人只要輸入同一組房間代碼即可共用資料。
+
+### 步驟七：發布到 GitHub Pages
+
+1. 到 [GitHub](https://github.com) 建立一個新的 **public** repository，例如叫 `moon-emma-ledger`。
+2. 把 `index.html`、`style.css`、`script.js`、`README.md` 這四個檔案一起上傳到這個 repository 的根目錄（可以直接在網頁上「Add file → Upload files」拖曳上傳，四個檔案要在同一層資料夾，不能分開放）。
+3. 進入 repository 的「Settings」→ 左側「Pages」。
+4. 「Source」選擇 `Deploy from a branch`，Branch 選 `main` / `master`，資料夾選 `/ (root)`，儲存。
+5. 等 1～2 分鐘，頁面上方會出現網址，格式像：
+   `https://你的帳號.github.io/moon-emma-ledger/`
+6. 把這個網址傳給 EMMA，兩人各自打開，第一次都輸入**同一組房間代碼**（例如 `tokyo2026`），之後就會共用同一份紀錄。
+
+---
+
+## 使用小提醒
+
+- 房間代碼儲存在各自裝置的瀏覽器裡，之後打開網站會自動連回同一個房間，不需要每次重輸入；想換房間（例如開始新的一趟旅行）可以點畫面上方的「切換房間代碼」。
+- Firestore 免費額度（每日約 5 萬次讀取、2 萬次寫入）對兩人份的旅費紀錄來說非常充裕，不會產生費用。
+- 若某天想要「一趟旅行一個房間」，只要換一組新的房間代碼即可，舊資料仍會留在 Firestore 裡，不會互相干擾。
