@@ -1,13 +1,14 @@
 :root{
   --paper:#FBF8F2;
-  --paper-2:#F3EEE2;
   --ink:#26241E;
   --ink-soft:#6B6656;
   --line:#DAD2BE;
-  --moon:#33526F;
-  --moon-soft:#E5ECF1;
-  --emma:#B9812E;
-  --emma-soft:#F5EADA;
+
+  /* 第一位付款人（藍）／第二位付款人（金）／其他付款人（灰綠） */
+  --c0:#33526F;  --c0-soft:#E5ECF1;
+  --c1:#B9812E;  --c1-soft:#F5EADA;
+  --cx:#6B6656;  --cx-soft:#ECE8DC;
+
   --settle:#4C7A64;
   --settle-soft:#E4EFE8;
   --danger:#A9503A;
@@ -17,365 +18,317 @@
 }
 
 *{box-sizing:border-box;}
+[hidden]{display:none !important;}
 html,body{margin:0;padding:0;}
 body{
   background:var(--paper);
   color:var(--ink);
   font-family:'Noto Sans TC', sans-serif;
   -webkit-font-smoothing:antialiased;
-  background-image:
-    radial-gradient(circle at 1px 1px, rgba(38,36,30,.05) 1px, transparent 0);
+  background-image: radial-gradient(circle at 1px 1px, rgba(38,36,30,.05) 1px, transparent 0);
   background-size: 22px 22px;
 }
 
 .wrap{
   max-width: 640px;
   margin: 0 auto;
-  padding: 20px 18px 80px;
+  padding: 20px 18px 120px;
 }
+body.view-detail .wrap{ max-width: 920px; }
 
-/* ---------- Connection bar ---------- */
+/* ---------- 連線狀態列 ---------- */
 .conn-bar{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  background:#fff;
-  border:1px solid var(--line);
-  border-radius:10px;
-  padding: 8px 10px;
-  margin-bottom: 14px;
-  font-size: 12px;
+  display:flex; align-items:center; gap:8px;
+  background:#fff; border:1px solid var(--line); border-radius:10px;
+  padding: 8px 10px; margin-bottom: 14px; font-size: 12px;
 }
-.conn-dot{
-  width:8px; height:8px; border-radius:50%;
-  background: var(--ink-soft);
-  flex-shrink:0;
-}
+.conn-dot{ width:8px; height:8px; border-radius:50%; background: var(--ink-soft); flex-shrink:0; }
 .conn-dot.online{ background: var(--settle); }
 .conn-dot.offline{ background: var(--warn); }
 .conn-text{ flex:1; color: var(--ink-soft); font-family:'IBM Plex Mono', monospace; font-size:11px; }
-.conn-text b{ color: var(--ink); font-weight:600; }
 .conn-link{
-  background:none; border:none; color:var(--moon); font-size:11.5px;
+  background:none; border:none; color:var(--c0); font-size:11.5px;
   font-family:'Noto Sans TC', sans-serif; cursor:pointer; text-decoration:underline;
   padding:2px 4px; flex-shrink:0;
 }
 .conn-warn{
-  display:none;
-  background: var(--warn-soft);
-  border: 1px solid var(--warn);
-  color: #6B4E1A;
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  font-size: 12px;
-  line-height:1.6;
+  display:none; background: var(--warn-soft); border: 1px solid var(--warn); color: #6B4E1A;
+  border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; line-height:1.6;
 }
 .conn-warn.show{ display:block; }
 
-/* ---------- Header ---------- */
+/* ---------- 標題 ---------- */
 header{
-  display:flex;
-  align-items:baseline;
-  justify-content:space-between;
-  margin-bottom: 22px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
+  display:flex; align-items:baseline; justify-content:space-between;
+  margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line);
 }
 .title{
-  font-family:'Noto Serif TC', serif;
-  font-weight:700;
-  font-size: 24px;
-  letter-spacing: .02em;
-  margin:0;
+  font-family:'Noto Serif TC', serif; font-weight:700; font-size: 24px;
+  letter-spacing: .04em; margin:0;
 }
-.title .sep{ color: var(--ink-soft); font-weight:400; padding:0 6px;}
-.title .m{color:var(--moon);}
-.title .e{color:var(--emma);}
 .subtitle{
-  font-family:'IBM Plex Mono', monospace;
-  font-size: 11px;
-  color: var(--ink-soft);
-  margin-top:4px;
-  letter-spacing:.03em;
+  font-family:'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink-soft);
+  margin: 4px 0 0; letter-spacing:.06em;
 }
 .badge-count{
-  font-family:'IBM Plex Mono', monospace;
-  font-size: 11px;
-  color: var(--ink-soft);
-  text-align:right;
-  white-space:nowrap;
+  font-family:'IBM Plex Mono', monospace; font-size: 11px; color: var(--ink-soft);
+  text-align:right; white-space:nowrap;
 }
 
-/* ---------- Settle banner ---------- */
+/* ---------- 已結清橫幅 ---------- */
 .settled-banner{
-  display:none;
-  background: var(--settle-soft);
-  border: 1px solid var(--settle);
-  color: #2E4A3D;
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin-bottom: 18px;
-  font-size: 13.5px;
-  line-height:1.6;
-  position:relative;
+  display:none; background: var(--settle-soft); border: 1px solid var(--settle); color: #2E4A3D;
+  border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; font-size: 13.5px; line-height:1.6;
 }
-.settled-banner.show{display:flex; align-items:center; gap:10px;}
+.settled-banner.show{ display:flex; align-items:center; gap:10px; }
 .settled-banner .stamp{
-  font-family:'Noto Serif TC', serif;
-  font-weight:700;
-  border:2px solid #2E4A3D;
-  color:#2E4A3D;
-  border-radius:6px;
-  padding:2px 8px;
-  font-size:12px;
-  transform:rotate(-6deg);
-  flex-shrink:0;
+  font-family:'Noto Serif TC', serif; font-weight:700; border:2px solid #2E4A3D; color:#2E4A3D;
+  border-radius:6px; padding:2px 8px; font-size:12px; transform:rotate(-6deg); flex-shrink:0;
 }
 
-/* ---------- Card ---------- */
+/* ---------- 卡片 ---------- */
 .card{
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 18px;
-  margin-bottom: 18px;
-  box-shadow: var(--shadow);
+  background:#fff; border:1px solid var(--line); border-radius:14px;
+  padding:18px; margin-bottom:18px; box-shadow: var(--shadow);
 }
 .card h2{
-  font-family:'Noto Serif TC', serif;
-  font-size: 15px;
-  margin: 0 0 14px;
-  color: var(--ink);
-  display:flex;
-  align-items:center;
-  gap:8px;
+  font-family:'Noto Serif TC', serif; font-size:15px; margin:0 0 14px; color:var(--ink);
+  display:flex; align-items:center; gap:8px;
 }
+.card-head{
+  display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:6px;
+}
+.card-head h2{ margin:0; }
+.today-date{ font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink-soft); font-weight:400; }
+.today-total{ font-family:'IBM Plex Mono', monospace; font-size:13px; font-weight:600; white-space:nowrap; }
 .card h2 .num{
-  font-family:'IBM Plex Mono', monospace;
-  font-size:11px;
-  color:#fff;
-  background:var(--ink);
-  border-radius:20px;
-  width:18px;height:18px;
-  display:inline-flex;align-items:center;justify-content:center;
+  font-family:'IBM Plex Mono', monospace; font-size:11px; color:#fff; background:var(--ink);
+  border-radius:20px; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center;
 }
 
-/* ---------- Form ---------- */
-.form-grid{
-  display:grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.field{ display:flex; flex-direction:column; gap:5px; }
+/* ---------- 表單 ---------- */
+.form-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+.field{ display:flex; flex-direction:column; gap:5px; min-width:0; }
 .field.full{ grid-column: 1 / -1; }
-label{
-  font-size: 11px;
-  color: var(--ink-soft);
-  letter-spacing:.03em;
-}
+label{ font-size:11px; color:var(--ink-soft); letter-spacing:.03em; }
 input[type=text], input[type=date], input[type=number], select{
-  font-family:'Noto Sans TC', sans-serif;
-  font-size: 14.5px;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  outline:none;
-  width:100%;
+  font-family:'Noto Sans TC', sans-serif; font-size:14.5px; padding:9px 10px;
+  border:1px solid var(--line); border-radius:8px; background:var(--paper); color:var(--ink);
+  outline:none; width:100%; min-width:0;
 }
-input:focus, select:focus{
-  border-color: var(--ink);
-  box-shadow: 0 0 0 3px rgba(38,36,30,.08);
+input:focus, select:focus{ border-color:var(--ink); box-shadow:0 0 0 3px rgba(38,36,30,.08); }
+select{
+  appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0L5 6L10 0' fill='none' stroke='%2326241E' stroke-width='1.4'/></svg>");
+  background-repeat:no-repeat; background-position:right 10px center; padding-right:26px;
 }
-select{appearance:none; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0L5 6L10 0' fill='none' stroke='%2326241E' stroke-width='1.4'/></svg>"); background-repeat:no-repeat; background-position:right 10px center; padding-right:26px;}
+
+/* 支付方式：三顆並排按鈕 */
+.seg{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+.seg-btn{
+  font-family:'Noto Sans TC', sans-serif; font-size:13.5px; font-weight:500;
+  padding:10px 6px; border:1px solid var(--line); border-radius:8px;
+  background:var(--paper); color:var(--ink-soft); cursor:pointer;
+  transition: background .12s ease, color .12s ease;
+}
+.seg-btn.active{ background:var(--ink); color:#fff; border-color:var(--ink); font-weight:700; }
 
 .btn{
-  font-family:'Noto Sans TC', sans-serif;
-  font-weight:700;
-  font-size: 13.5px;
-  border:none;
-  border-radius: 8px;
-  padding: 10px 16px;
-  cursor:pointer;
-  letter-spacing:.02em;
+  font-family:'Noto Sans TC', sans-serif; font-weight:700; font-size:13.5px;
+  border:none; border-radius:8px; padding:10px 16px; cursor:pointer; letter-spacing:.02em;
   transition: transform .06s ease, opacity .15s ease;
 }
-.btn:active{ transform: scale(.97); }
+.btn:active{ transform:scale(.97); }
 .btn:disabled{ opacity:.45; cursor:not-allowed; }
-.btn-primary{ background: var(--ink); color:#fff; }
-.btn-settle{ background: var(--settle); color:#fff; }
+.btn-primary{ background:var(--ink); color:#fff; }
+.btn-settle{ background:var(--settle); color:#fff; }
 .btn-block{ width:100%; margin-top:14px; }
 .btn-ghost{ background:transparent; color:var(--ink-soft); border:1px solid var(--line); }
-.btn-sm{ padding:7px 12px; font-size:12.5px; }
+.btn-danger-ghost{ background:transparent; color:var(--danger); border:1px solid var(--line); }
+.btn-danger-ghost.armed{ background:var(--danger); color:#fff; border-color:var(--danger); }
 
-/* ---------- Expense list ---------- */
+/* ---------- 明細列 ---------- */
 .expense-row{
-  display:grid;
-  grid-template-columns: 74px 1fr auto auto;
-  align-items:center;
-  gap: 10px;
-  padding: 11px 4px;
-  border-bottom: 1px dashed var(--line);
-  font-size: 13.5px;
+  display:grid; grid-template-columns: 44px 1fr auto 18px; align-items:center; gap:10px;
+  padding:11px 4px; border-bottom:1px dashed var(--line); font-size:13.5px; cursor:pointer;
 }
 .expense-row:last-child{ border-bottom:none; }
+.expense-row:active{ background:var(--paper); }
 .exp-date{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--ink-soft); }
-.exp-item{ color: var(--ink); }
+.exp-item{ color:var(--ink); word-break:break-word; }
+.exp-meta{ display:flex; gap:6px; align-items:center; margin-top:3px; flex-wrap:wrap; }
+.exp-meta:empty{ display:none; }
 .exp-payer{
-  font-family:'IBM Plex Mono', monospace;
-  font-size: 10.5px;
-  font-weight:600;
-  padding: 3px 8px;
-  border-radius: 20px;
-  white-space:nowrap;
+  font-family:'IBM Plex Mono', monospace; font-size:10.5px; font-weight:600;
+  padding:2px 8px; border-radius:20px; white-space:nowrap;
 }
-.exp-payer.MOON{ background:var(--moon-soft); color:var(--moon); }
-.exp-payer.EMMA{ background:var(--emma-soft); color:var(--emma); }
-.exp-amount{ font-family:'IBM Plex Mono', monospace; font-weight:600; text-align:right; }
-.exp-del{
-  background:none; border:none; cursor:pointer;
-  color: var(--ink-soft); font-size: 15px; padding:2px 4px; line-height:1;
+.exp-payer.p0{ background:var(--c0-soft); color:var(--c0); }
+.exp-payer.p1{ background:var(--c1-soft); color:var(--c1); }
+.exp-payer.pOther{ background:var(--cx-soft); color:var(--cx); }
+.exp-method{
+  font-size:10.5px; color:var(--ink-soft); border:1px solid var(--line);
+  border-radius:20px; padding:1px 7px; white-space:nowrap;
 }
-.exp-del:hover{ color: var(--danger); }
-.empty-state{
-  text-align:center;
-  color: var(--ink-soft);
-  font-size: 13px;
-  padding: 26px 10px;
-  line-height:1.7;
-}
+.exp-amount{ font-family:'IBM Plex Mono', monospace; font-weight:600; text-align:right; white-space:nowrap; }
+.exp-edit{ color:var(--ink-soft); font-size:13px; text-align:center; }
+.empty-state{ text-align:center; color:var(--ink-soft); font-size:13px; padding:22px 10px; line-height:1.7; }
 
-/* ---------- Boarding-pass summary ---------- */
+/* ---------- 結算卡（登機證風格） ---------- */
 .pass{
-  background:#fff;
-  border:1px solid var(--line);
-  border-radius:14px;
-  overflow:hidden;
-  box-shadow: var(--shadow);
-  margin-bottom:18px;
+  background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden;
+  box-shadow:var(--shadow); margin-bottom:18px;
 }
-.pass-top{
-  display:grid;
-  grid-template-columns: 1fr 1fr;
-}
-.pass-side{
-  padding: 20px 18px;
-}
-.pass-side.moon{ background: var(--moon-soft); }
-.pass-side.emma{ background: var(--emma-soft); }
+.pass-top{ display:grid; grid-template-columns:1fr 1fr; }
+.pass-side{ padding:20px 18px; }
+.pass-side.p0{ background:var(--c0-soft); }
+.pass-side.p1{ background:var(--c1-soft); }
 .pass-label{
-  font-family:'IBM Plex Mono', monospace;
-  font-size: 10.5px;
-  letter-spacing:.08em;
-  text-transform:uppercase;
-  margin-bottom:6px;
+  font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.08em;
+  text-transform:uppercase; margin-bottom:6px;
 }
-.pass-side.moon .pass-label{ color: var(--moon); }
-.pass-side.emma .pass-label{ color: var(--emma); }
-.pass-amount{
-  font-family:'IBM Plex Mono', monospace;
-  font-size: 22px;
-  font-weight:600;
-}
-.pass-sub{
-  font-size:11px;
-  color: var(--ink-soft);
-  margin-top:4px;
-}
+.pass-side.p0 .pass-label{ color:var(--c0); }
+.pass-side.p1 .pass-label{ color:var(--c1); }
+.pass-amount{ font-family:'IBM Plex Mono', monospace; font-size:22px; font-weight:600; }
+.pass-sub{ font-size:11px; color:var(--ink-soft); margin-top:4px; }
 
-.perforation{
-  position:relative;
-  height: 0;
-  border-top: 1.5px dashed var(--line);
-}
+.perforation{ position:relative; height:0; border-top:1.5px dashed var(--line); }
 .perforation::before, .perforation::after{
-  content:'';
-  position:absolute;
-  top:-9px;
-  width:18px; height:18px;
-  background: var(--paper);
-  border-radius:50%;
+  content:''; position:absolute; top:-9px; width:18px; height:18px;
+  background:var(--paper); border-radius:50%;
 }
 .perforation::before{ left:-9px; }
 .perforation::after{ right:-9px; }
 
-.pass-bottom{
-  padding: 18px;
-  text-align:center;
+.pass-bottom{ padding:18px; text-align:center; }
+.settle-group{ margin-bottom:12px; }
+.settle-tag{
+  font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.06em;
+  color:var(--ink-soft); margin-bottom:4px;
 }
-.settle-line{
-  font-family:'Noto Serif TC', serif;
-  font-size: 16px;
-  line-height:1.6;
+.settle-sub{ font-size:12.5px; color:var(--ink-soft); margin-top:6px; }
+.settle-sub b{ font-family:'IBM Plex Mono', monospace; color:var(--ink); }
+.settle-line{ font-family:'Noto Serif TC', serif; font-size:15px; line-height:1.9; }
+.settle-line b{ font-family:'IBM Plex Mono', monospace; font-size:17px; }
+.settle-line .arrow{ color:var(--ink-soft); margin:0 6px; }
+.settle-even{ font-family:'Noto Serif TC', serif; font-size:15px; color:var(--ink-soft); }
+.c0{ color:var(--c0); } .c1{ color:var(--c1); } .cOther{ color:var(--cx); }
+
+/* ---------- 結清歷史 ---------- */
+.history-item{ padding:12px 4px; border-bottom:1px dashed var(--line); font-size:12.5px; color:var(--ink-soft); }
+.history-item:last-child{ border-bottom:none; }
+.hi-top{ color:var(--ink); font-size:13px; }
+.hi-lines{ margin-top:4px; line-height:1.7; font-family:'IBM Plex Mono', monospace; font-size:11.5px; }
+.hi-toggle{
+  background:none; border:none; padding:4px 0 0; color:var(--c0); font-size:12px;
+  font-family:'Noto Sans TC', sans-serif; cursor:pointer; text-decoration:underline;
 }
-.settle-line b{ font-family:'IBM Plex Mono', monospace; font-size:18px; }
-.settle-line .arrow{ color: var(--ink-soft); margin: 0 6px; }
-.settle-even{
-  font-family:'Noto Serif TC', serif;
-  font-size: 15px;
-  color: var(--ink-soft);
+.hi-detail{ margin-top:8px; background:var(--paper); border-radius:8px; padding:6px 10px; }
+.hi-row{
+  display:flex; justify-content:space-between; gap:10px; padding:5px 0;
+  border-bottom:1px dotted var(--line); font-size:12px;
+}
+.hi-row:last-child{ border-bottom:none; }
+.hi-row .mono{ font-family:'IBM Plex Mono', monospace; white-space:nowrap; color:var(--ink); }
+
+/* ---------- 完整明細頁 ---------- */
+.detail-head{ display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.back-btn{
+  background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 12px;
+  font-family:'Noto Sans TC', sans-serif; font-size:13px; font-weight:500; cursor:pointer; color:var(--ink);
+}
+.detail-title{ font-family:'Noto Serif TC', serif; font-size:18px; margin:0; }
+.detail-summary{
+  background:#fff; border:1px solid var(--line); border-radius:14px;
+  padding:14px 16px; margin-bottom:14px; box-shadow:var(--shadow);
+}
+.ds-label{ font-size:12px; color:var(--ink-soft); }
+.ds-total{ font-family:'IBM Plex Mono', monospace; font-size:26px; font-weight:600; margin-top:2px; }
+.ds-sub{ font-size:12px; color:var(--ink-soft); margin-top:2px; }
+.filters{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+
+.detail-pair{ display:grid; grid-template-columns:1fr; gap:14px; }
+.detail-others{ display:grid; grid-template-columns:1fr; gap:14px; margin-top:14px; }
+.pblock{ background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow); }
+.pblock summary{
+  list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center;
+  gap:10px; padding:12px 16px; font-weight:700;
+}
+.pblock summary::-webkit-details-marker{ display:none; }
+.pb-name::before{ content:'▾ '; font-size:11px; }
+.pblock:not([open]) .pb-name::before{ content:'▸ '; }
+.pblock.p0 summary{ background:var(--c0-soft); color:var(--c0); }
+.pblock.p1 summary{ background:var(--c1-soft); color:var(--c1); }
+.pblock.pOther summary{ background:var(--cx-soft); color:var(--cx); }
+.pb-sum{ font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:500; color:var(--ink-soft); text-align:right; }
+.pb-rows{ padding:4px 16px 8px; }
+.pb-empty{ color:var(--ink-soft); font-size:12.5px; padding:14px 0; text-align:center; }
+
+.method-totals{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.mt-chip{
+  background:#fff; border:1px solid var(--line); border-radius:20px; padding:5px 12px;
+  font-size:12px; color:var(--ink-soft);
+}
+.mt-chip b{ font-family:'IBM Plex Mono', monospace; color:var(--ink); margin-left:4px; }
+
+@media (min-width:720px){
+  .detail-pair{ grid-template-columns:1fr 1fr; align-items:start; }
 }
 
-/* ---------- History ---------- */
-.history-item{
-  padding: 10px 4px;
-  border-bottom: 1px dashed var(--line);
-  font-size: 12.5px;
-  color: var(--ink-soft);
-  display:flex;
-  justify-content:space-between;
-  gap:10px;
+/* ---------- 固定結算條 / 提示 ---------- */
+.sticky-bar{
+  position:fixed; left:50%; transform:translateX(-50%); bottom:0; z-index:40;
+  width:min(100%, 640px); display:flex; align-items:center; gap:10px;
+  background:var(--ink); color:#fff; border:none; border-radius:14px 14px 0 0; cursor:pointer;
+  padding:11px 16px calc(11px + env(safe-area-inset-bottom, 0px));
+  font-family:'Noto Sans TC', sans-serif; text-align:left;
 }
-.history-item:last-child{border-bottom:none;}
-.history-item .mono{ font-family:'IBM Plex Mono', monospace; }
+.sticky-label{
+  font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.06em;
+  color:#B8B29F; flex-shrink:0;
+}
+.sticky-text{
+  flex:1; font-size:12.5px; line-height:1.5; min-width:0;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.sticky-text .c0{ color:#9DB8D3; }
+.sticky-text .c1{ color:#E3B86F; }
+.sticky-text .cOther{ color:#D8D3C4; }
+.sticky-text .dot{ color:#8A8574; }
+.sticky-go{ color:#B8B29F; font-size:18px; flex-shrink:0; }
 
-/* ---------- Modal ---------- */
+.toast{
+  position:fixed; left:50%; bottom:80px; transform:translateX(-50%) translateY(10px);
+  background:var(--ink); color:#fff; font-size:12.5px; padding:9px 16px; border-radius:20px;
+  opacity:0; pointer-events:none; z-index:60; max-width:90%; text-align:center;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ---------- 彈出視窗 ---------- */
 .modal-overlay{
-  display:none;
-  position:fixed; inset:0;
-  background: rgba(38,36,30,.45);
-  align-items:center; justify-content:center;
-  padding: 20px;
-  z-index: 50;
+  display:none; position:fixed; inset:0; background:rgba(38,36,30,.45);
+  align-items:center; justify-content:center; padding:20px; z-index:50;
 }
 .modal-overlay.show{ display:flex; }
 .modal{
-  background:#fff;
-  border-radius:14px;
-  padding: 22px;
-  width: 100%;
-  max-width: 360px;
+  background:#fff; border-radius:14px; padding:22px; width:100%; max-width:400px;
+  max-height:90vh; overflow-y:auto;
 }
-.modal h3{
-  font-family:'Noto Serif TC', serif;
-  margin:0 0 4px;
-  font-size:17px;
-}
-.modal p{
-  font-size:12.5px;
-  color:var(--ink-soft);
-  margin: 0 0 16px;
-  line-height:1.6;
-}
+.modal h3{ font-family:'Noto Serif TC', serif; margin:0 0 12px; font-size:17px; }
+.modal p{ font-size:12.5px; color:var(--ink-soft); margin:0 0 16px; line-height:1.6; }
 .modal .field{ margin-bottom:12px; }
-.modal-actions{
-  display:flex; gap:10px; margin-top: 6px;
-}
-.modal-actions .btn{ flex:1; }
+.modal-grid{ margin-bottom:14px; }
+.modal-actions{ display:flex; gap:10px; margin-top:6px; }
+.modal-actions .btn{ flex:1; padding:10px 8px; }
 
 footer{
-  text-align:center;
-  font-family:'IBM Plex Mono', monospace;
-  font-size: 10.5px;
-  color: var(--ink-soft);
-  margin-top: 30px;
-  letter-spacing:.03em;
+  text-align:center; font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+  color:var(--ink-soft); margin-top:30px; letter-spacing:.06em;
 }
 
-@media (max-width: 420px){
-  .form-grid{ grid-template-columns: 1fr; }
-  .expense-row{ grid-template-columns: 60px 1fr auto auto; font-size:12.5px; }
+@media (max-width:420px){
+  .form-grid{ grid-template-columns:1fr; }
+  .modal-grid{ grid-template-columns:1fr; }
+  .expense-row{ grid-template-columns:40px 1fr auto 16px; font-size:12.5px; gap:8px; }
   .pass-amount{ font-size:19px; }
 }

@@ -2,20 +2,16 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MOON ⋆ EMMA ｜ 旅費帳本</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>旅費平分帳本</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  
-  
-  <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css">
 
-<!-- ============================================================
-  Firebase（雲端同步用）— 使用 compat SDK，不需要打包工具
-============================================================ -->
+<!-- Firebase（雲端同步用）— 使用 compat SDK，不需要打包工具 -->
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
@@ -23,20 +19,20 @@
 <body>
 <div class="wrap">
 
-  <!-- Connection bar -->
+  <!-- 連線狀態列 -->
   <div class="conn-bar">
     <span class="conn-dot" id="connDot"></span>
     <span class="conn-text" id="connText">初始化中…</span>
     <button class="conn-link" id="connChangeBtn">切換房間代碼</button>
   </div>
   <div class="conn-warn" id="connWarn">
-    ⚠ 尚未設定雲端資料庫，目前資料僅儲存在「此瀏覽器」，MOON 與 EMMA 不會看到同一份資料。請參考 <b>README.md</b> 教學設定 Firebase 後即可雙方同步。
+    ⚠ 尚未設定雲端資料庫，目前資料僅儲存在「此瀏覽器」，不會與其他人同步。請參考 <b>README.md</b> 教學設定 Firebase。
   </div>
 
   <header>
     <div>
-      <p class="title"><span class="m">MOON</span><span class="sep">⋆</span><span class="e">EMMA</span></p>
-      <p class="subtitle">TRAVEL LEDGER · 旅費平分帳本</p>
+      <p class="title">旅費平分帳本</p>
+      <p class="subtitle">TRAVEL SPLIT LEDGER</p>
     </div>
     <div class="badge-count" id="rangeLabel">尚無紀錄</div>
   </header>
@@ -46,81 +42,156 @@
     <span id="settledText"></span>
   </div>
 
-  <!-- Add expense -->
-  <div class="card">
-    <h2><span class="num">1</span>新增一筆花費</h2>
-    <div class="form-grid">
+  <!-- ================= 首頁 ================= -->
+  <main id="viewHome">
+
+    <!-- 新增花費 -->
+    <div class="card">
+      <h2><span class="num">1</span>新增花費</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="fDate">日期</label>
+          <input type="date" id="fDate">
+        </div>
+        <div class="field">
+          <label for="fPayer">付款人</label>
+          <select id="fPayer"></select>
+        </div>
+        <div class="field full" id="fOtherWrap" hidden>
+          <label for="fOtherName">其他付款人姓名（代墊，不參與平分）</label>
+          <input type="text" id="fOtherName" list="otherNames" placeholder="例如：小華" autocomplete="off">
+        </div>
+        <div class="field full">
+          <label for="fItem">花費項目</label>
+          <input type="text" id="fItem" placeholder="例如：晚餐、計程車、住宿…">
+        </div>
+        <div class="field full">
+          <label for="fAmount">付款金額</label>
+          <input type="number" id="fAmount" placeholder="0" min="0" step="any" inputmode="decimal">
+        </div>
+        <div class="field full">
+          <label>支付方式</label>
+          <div class="seg" id="fMethod"></div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" id="addBtn">加入這筆紀錄</button>
+    </div>
+
+    <!-- 今日明細 -->
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="num">2</span>今日明細 <span class="today-date" id="todayLabel"></span></h2>
+        <div class="today-total" id="todayTotal"></div>
+      </div>
+      <div id="expenseList"></div>
+      <button class="btn btn-ghost btn-block" id="toDetailBtn">查看完整明細 →</button>
+    </div>
+
+    <!-- 結算 -->
+    <div class="pass" id="passCard">
+      <div class="pass-top" id="passTop"></div>
+      <div class="perforation"></div>
+      <div class="pass-bottom">
+        <div id="settleResult"></div>
+        <button class="btn btn-settle btn-block" id="settleBtn" disabled>已支付完成</button>
+      </div>
+    </div>
+
+    <!-- 結清歷史 -->
+    <div class="card" id="historyCard" hidden>
+      <h2><span class="num">✓</span>結清歷史</h2>
+      <div id="historyList"></div>
+    </div>
+  </main>
+
+  <!-- ================= 完整明細頁 ================= -->
+  <main id="viewDetail" hidden>
+    <div class="detail-head">
+      <button class="back-btn" id="backBtn">← 返回</button>
+      <h2 class="detail-title">完整明細</h2>
+    </div>
+
+    <div class="detail-summary" id="detailSummary"></div>
+
+    <div class="filters">
       <div class="field">
-        <label for="fDate">日期</label>
-        <input type="date" id="fDate">
+        <label for="fltDate">日期</label>
+        <select id="fltDate"></select>
       </div>
       <div class="field">
-        <label for="fPayer">付款人</label>
-        <select id="fPayer">
-          <option value="MOON">MOON</option>
-          <option value="EMMA">EMMA</option>
-        </select>
-      </div>
-      <div class="field full">
-        <label for="fItem">花費項目</label>
-        <input type="text" id="fItem" placeholder="例如：晚餐、計程車、住宿…">
-      </div>
-      <div class="field full">
-        <label for="fAmount">付款金額</label>
-        <input type="number" id="fAmount" placeholder="0" min="0" step="1">
+        <label for="fltMethod">支付方式</label>
+        <select id="fltMethod"></select>
       </div>
     </div>
-    <button class="btn btn-primary btn-block" id="addBtn">加入這筆紀錄</button>
-  </div>
 
-  <!-- Expense list -->
-  <div class="card">
-    <h2><span class="num">2</span>本次紀錄明細</h2>
-    <div id="expenseList"></div>
-  </div>
+    <div id="detailBlocks"></div>
+    <div class="method-totals" id="methodTotals"></div>
+  </main>
 
-  <!-- Summary / boarding pass -->
-  <div class="pass">
-    <div class="pass-top">
-      <div class="pass-side moon">
-        <div class="pass-label">MOON 已付</div>
-        <div class="pass-amount" id="moonTotal">$0</div>
-        <div class="pass-sub" id="moonCount">0 筆</div>
-      </div>
-      <div class="pass-side emma">
-        <div class="pass-label">EMMA 已付</div>
-        <div class="pass-amount" id="emmaTotal">$0</div>
-        <div class="pass-sub" id="emmaCount">0 筆</div>
-      </div>
-    </div>
-    <div class="perforation"></div>
-    <div class="pass-bottom">
-      <div id="settleResult" class="settle-even">目前尚無花費紀錄</div>
-      <button class="btn btn-settle btn-block" id="settleBtn" disabled>已支付完成</button>
-    </div>
-  </div>
-
-  <!-- History -->
-  <div class="card" id="historyCard" style="display:none;">
-    <h2><span class="num">✓</span>結清歷史</h2>
-    <div id="historyList"></div>
-  </div>
-
-  <footer>MOON ⋆ EMMA TRAVEL LEDGER</footer>
+  <footer>TRAVEL SPLIT LEDGER</footer>
 </div>
 
-<!-- Settle modal -->
+<datalist id="otherNames"></datalist>
+
+<!-- 固定在畫面下方的結算條 -->
+<button class="sticky-bar" id="stickyBar" hidden>
+  <span class="sticky-label">目前結算</span>
+  <span class="sticky-text" id="stickyText"></span>
+  <span class="sticky-go">›</span>
+</button>
+
+<div class="toast" id="toast"></div>
+
+<!-- 修改花費 -->
+<div class="modal-overlay" id="editOverlay">
+  <div class="modal">
+    <h3>修改花費</h3>
+    <div class="form-grid modal-grid">
+      <div class="field">
+        <label for="eDate">日期</label>
+        <input type="date" id="eDate">
+      </div>
+      <div class="field">
+        <label for="ePayer">付款人</label>
+        <select id="ePayer"></select>
+      </div>
+      <div class="field full" id="eOtherWrap" hidden>
+        <label for="eOtherName">其他付款人姓名（代墊，不參與平分）</label>
+        <input type="text" id="eOtherName" list="otherNames" autocomplete="off">
+      </div>
+      <div class="field full">
+        <label for="eItem">花費項目</label>
+        <input type="text" id="eItem">
+      </div>
+      <div class="field full">
+        <label for="eAmount">付款金額</label>
+        <input type="number" id="eAmount" min="0" step="any" inputmode="decimal">
+      </div>
+      <div class="field full">
+        <label>支付方式</label>
+        <div class="seg" id="eMethod"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger-ghost" id="editDelete">刪除</button>
+      <button class="btn btn-ghost" id="editCancel">取消</button>
+      <button class="btn btn-primary" id="editSave">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 確認結清 -->
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal">
     <h3>確認結清</h3>
-    <p id="modalDesc">請輸入實際支付的日期與收款帳戶，確認後這筆紀錄將標記為已結清。</p>
+    <p>請輸入實際支付的日期與收款帳戶，確認後這一輪紀錄會封存到「結清歷史」，之後仍可查看當時明細。</p>
     <div class="field">
       <label for="settleDate">支付日期</label>
       <input type="date" id="settleDate">
     </div>
     <div class="field">
       <label for="settleAccount">支付於（帳戶／方式）</label>
-      <input type="text" id="settleAccount" placeholder="例如：MOON 國泰帳戶、LINE Pay…">
+      <input type="text" id="settleAccount" placeholder="例如：國泰帳戶、LINE Pay…">
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="modalCancel">取消</button>
@@ -129,14 +200,14 @@
   </div>
 </div>
 
-<!-- Room code modal -->
+<!-- 房間代碼 -->
 <div class="modal-overlay" id="roomModalOverlay">
   <div class="modal">
     <h3>房間代碼</h3>
-    <p>MOON 與 EMMA 只要輸入「同一組房間代碼」，就會看到同一份雲端資料。建議使用不容易被猜到的代碼（例如行程英文名＋數字）。</p>
+    <p>大家只要輸入「同一組房間代碼」，就會看到同一份雲端資料。建議使用不容易被猜到的代碼（例如行程英文名＋數字）。</p>
     <div class="field">
       <label for="roomInput">房間代碼</label>
-      <input type="text" id="roomInput" placeholder="例如：tokyo2026-me">
+      <input type="text" id="roomInput" placeholder="例如：tokyo2026-ab" autocomplete="off">
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="roomCancel">取消</button>
