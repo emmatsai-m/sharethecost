@@ -22,7 +22,7 @@ const firebaseConfig = {
 const MEMBERS = ['MOON', 'EMMA'];
 // 支付方式選項
 const METHODS = ['現金', '刷卡', '行動支付'];
-// 「其他」付款人的內部代號（請勿修改）
+// 付款人下拉選單中「其他（家人代墊）」的內部代號（請勿修改）
 const OTHER = 'OTHER';
 
 const isFirebaseConfigured = firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
@@ -151,14 +151,25 @@ function toast(msg){
 }
 
 /* ---------- 付款人相關 ---------- */
+// payer 欄位一律存「算在誰身上」的成員名稱（MOON / EMMA），結算只看這個。
+// proxyName（選填）是實際代墊的家人姓名，只做標註，不參與計算。
+// 舊版用「其他」記下的紀錄（payer 不是成員）視為「尚未指定歸屬」。
 function isMember(p){ return MEMBERS.includes(p); }
-function payerName(e){
-  if(isMember(e.payer)) return e.payer;
-  return e.otherName || (e.payer && e.payer !== OTHER ? e.payer : '其他');
+function isUnassigned(e){ return !isMember(e.payer); }
+function proxyOf(e){
+  if(isMember(e.payer)) return e.proxyName || '';
+  return e.otherName || (e.payer && e.payer !== OTHER ? e.payer : '');
 }
-function payerCls(e){
+function ownerCls(e){
   const i = MEMBERS.indexOf(e.payer);
-  return i >= 0 ? 'p' + i : 'pOther';
+  return i >= 0 ? 'p' + i : 'pWarn';
+}
+function ownerLabel(e){ return isMember(e.payer) ? e.payer : '未指定'; }
+// 純文字說明，例如「EMMA（kobe 代墊）」
+function whoText(e){
+  const px = proxyOf(e);
+  if(isMember(e.payer)) return px ? `${e.payer}（${px} 代墊）` : e.payer;
+  return `${px || '其他'}（未指定歸屬）`;
 }
 function nameCls(name){
   const i = MEMBERS.indexOf(name);
@@ -168,26 +179,28 @@ function nameCls(name){
 /* ============================================================
    結算計算
    規則：
-   1. MOON / EMMA 各自付的錢，兩人平分 → 付得少的人補差額的一半給付得多的人
-   2. 「其他」付款人是代墊，不參與平分，他代墊的每一筆由兩位成員各付一半
+   1. 結算只有 MOON 與 EMMA 兩人：兩人各自「算在自己身上」的付款總額相減，
+      付得少的人補差額的一半給付得多的人。
+   2. 家人代墊（proxyName）只是標註，金額照樣算在所屬成員的付款裡，不會再多一個人分攤。
+   3. 舊版留下、尚未指定歸屬的「其他」紀錄不計入結算，並會提醒使用者先處理。
    ============================================================ */
 function calc(expenses){
-  const paid = {}, counts = {};
-  MEMBERS.forEach(m => { paid[m] = 0; counts[m] = 0; });
-  const others = {};
+  const paid = {}, counts = {}, proxy = {};
+  MEMBERS.forEach(m => { paid[m] = 0; counts[m] = 0; proxy[m] = 0; });
+  const unassigned = { count: 0, total: 0, firstId: null };
   let total = 0;
 
   expenses.forEach(e => {
     const a = Number(e.amount) || 0;
-    total += a;
     if(isMember(e.payer)){
       paid[e.payer] += a;
       counts[e.payer] += 1;
+      total += a;
+      if(e.proxyName) proxy[e.payer] += a;
     } else {
-      const n = payerName(e);
-      if(!others[n]) others[n] = { total: 0, count: 0 };
-      others[n].total += a;
-      others[n].count += 1;
+      unassigned.count += 1;
+      unassigned.total += a;
+      if(!unassigned.firstId) unassigned.firstId = e.id;
     }
   });
 
@@ -199,21 +212,15 @@ function calc(expenses){
       ? { from: B, to: A, amount: diff / 2, kind: 'pair' }
       : { from: A, to: B, amount: -diff / 2, kind: 'pair' });
   }
-  Object.keys(others).forEach(name => {
-    MEMBERS.forEach(m => {
-      transfers.push({ from: m, to: name, amount: others[name].total / 2, kind: 'proxy' });
-    });
-  });
-
-  return { paid, counts, others, transfers, total };
+  return { paid, counts, proxy, unassigned, transfers, total };
 }
 
 /* ============================================================
-   表單元件：付款人下拉、支付方式按鈕
+   表單元件：付款人下拉、支付方式按鈕、代墊人與歸屬
    ============================================================ */
 function fillPayerSelect(sel){
   sel.innerHTML = MEMBERS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')
-    + `<option value="${OTHER}">其他…</option>`;
+    + `<option value="${OTHER}">其他（家人代墊）</option>`;
 }
 function syncOther(selId, wrapId, inputId, focus){
   const show = $(selId).value === OTHER;
@@ -221,8 +228,8 @@ function syncOther(selId, wrapId, inputId, focus){
   if(show && focus) $(inputId).focus();
 }
 
-function buildSeg(el){
-  el.innerHTML = METHODS.map(m => `<button type="button" class="seg-btn" data-val="${esc(m)}">${esc(m)}</button>`).join('');
+function buildSeg(el, list){
+  el.innerHTML = list.map(m => `<button type="button" class="seg-btn" data-val="${esc(m)}">${esc(m)}</button>`).join('');
   el.addEventListener('click', ev => {
     const b = ev.target.closest('.seg-btn');
     if(b) setSeg(el, b.dataset.val);
@@ -234,6 +241,21 @@ function setSeg(el, val){
 }
 function getSeg(el){ return el.dataset.value || ''; }
 
+// 已知代墊人 → 算在誰身上（越新的紀錄優先），輸入姓名時自動帶出歸屬
+function proxyOwnerMap(){
+  const map = {};
+  const feed = list => (list || []).forEach(e => {
+    if(isMember(e.payer) && e.proxyName) map[e.proxyName.toLowerCase()] = e.payer;
+  });
+  (state.settlements || []).forEach(s => feed(s.expenses));
+  feed(state.expenses);
+  return map;
+}
+function autoOwner(nameId, ownerId){
+  const owner = proxyOwnerMap()[$(nameId).value.trim().toLowerCase()];
+  if(owner) setSeg($(ownerId), owner);
+}
+
 function loadLast(){
   try { return JSON.parse(localStorage.getItem(LS_LAST)) || {}; } catch(e){ return {}; }
 }
@@ -244,14 +266,28 @@ function applyLast(){
   const last = loadLast();
   const validPayer = last.payer && (isMember(last.payer) || last.payer === OTHER);
   $('fPayer').value = validPayer ? last.payer : MEMBERS[0];
-  $('fOtherName').value = last.payer === OTHER ? (last.otherName || '') : '';
+  $('fOtherName').value = last.proxyName || last.otherName || '';
+  setSeg($('fOwner'), MEMBERS.includes(last.owner) ? last.owner : '');
   syncOther('fPayer', 'fOtherWrap', 'fOtherName', false);
   setSeg($('fMethod'), METHODS.includes(last.method) ? last.method : METHODS[0]);
 }
 
-/* 檢查「其他」姓名是否與成員重複 */
+/* 代墊人姓名不可與成員同名 */
 function otherNameClash(name){
   return MEMBERS.some(m => m.toLowerCase() === name.toLowerCase());
+}
+
+/* 讀取付款人欄位（prefix：新增表單 'f'、修改視窗 'e'）
+   回傳 { payer, proxyName? }；資料不完整時回傳 null */
+function readPayer(prefix){
+  const sel = $(prefix + 'Payer').value;
+  if(sel !== OTHER) return { payer: sel };
+  const name = $(prefix + 'OtherName').value.trim();
+  const owner = getSeg($(prefix + 'Owner'));
+  if(!name){ $(prefix + 'OtherName').focus(); return null; }
+  if(otherNameClash(name)){ toast(`「${name}」是平分成員，請直接從付款人選單選取`); return null; }
+  if(!owner){ toast('請選擇這筆代墊算在誰身上'); return null; }
+  return { payer: owner, proxyName: name };
 }
 
 /* ============================================================
@@ -279,15 +315,17 @@ $('backBtn').addEventListener('click', goHome);
    畫面繪製
    ============================================================ */
 function rowHTML(e, mode){
-  const chip = mode === 'home'
-    ? `<span class="exp-payer ${payerCls(e)}">${esc(payerName(e))}</span>` : '';
+  const chip = (mode === 'home' || isUnassigned(e))
+    ? `<span class="exp-payer ${ownerCls(e)}">${esc(ownerLabel(e))}</span>` : '';
+  const px = proxyOf(e);
+  const proxy = px ? `<span class="exp-proxy">${esc(px)} 代墊</span>` : '';
   const method = e.method ? `<span class="exp-method">${esc(e.method)}</span>` : '';
   return `
     <div class="expense-row" data-id="${esc(e.id)}" role="button" tabindex="0">
       <span class="exp-date">${esc(dateLabel(e.date))}</span>
       <div class="exp-main">
         <div class="exp-item">${esc(e.item || '（未命名項目）')}</div>
-        <div class="exp-meta">${chip}${method}</div>
+        <div class="exp-meta">${chip}${proxy}${method}</div>
       </div>
       <span class="exp-amount">${fmt(e.amount)}</span>
       <span class="exp-edit" aria-hidden="true">✎</span>
@@ -303,13 +341,14 @@ function render(){
   const c = calc(expenses);
 
   renderHeader(expenses);
+  renderAssignWarn(c);
   renderToday(expenses);
   renderPass(expenses, c);
   renderHistory();
   renderSticky(expenses, c);
   renderBanner(expenses);
   renderOtherNames();
-  renderDetail(expenses, c);
+  renderDetail(expenses);
 }
 
 function renderHeader(expenses){
@@ -320,6 +359,19 @@ function renderHeader(expenses){
     $('rangeLabel').textContent = '尚無紀錄';
   }
 }
+
+// 舊版「其他」紀錄尚未指定算在誰身上時的提醒
+function renderAssignWarn(c){
+  const u = c.unassigned;
+  $('assignWarn').hidden = !u.count;
+  if(u.count){
+    $('assignWarnText').textContent = `有 ${u.count} 筆代墊（${fmt(u.total)}）尚未指定算在誰身上，指定後才能結算`;
+  }
+}
+$('assignWarnBtn').addEventListener('click', () => {
+  const c = calc(state.expenses || []);
+  if(c.unassigned.firstId) openEdit(c.unassigned.firstId);
+});
 
 function renderToday(expenses){
   const today = todayStr();
@@ -343,7 +395,7 @@ function renderPass(expenses, c){
     <div class="pass-side p${i}">
       <div class="pass-label">${esc(m)} 已付</div>
       <div class="pass-amount">${fmt(c.paid[m])}</div>
-      <div class="pass-sub">${c.counts[m]} 筆</div>
+      <div class="pass-sub">${c.counts[m]} 筆${c.proxy[m] ? `・含代墊 ${fmt(c.proxy[m])}` : ''}</div>
     </div>`).join('');
 
   const box = $('settleResult');
@@ -354,36 +406,31 @@ function renderPass(expenses, c){
     btn.disabled = true;
     return;
   }
-  if(!c.transfers.length){
-    box.innerHTML = '<div class="settle-even">雙方花費相等，款項兩平 🎉</div>';
-    btn.disabled = true;
-    return;
-  }
 
-  const pair = c.transfers.filter(t => t.kind === 'pair');
-  const proxy = c.transfers.filter(t => t.kind === 'proxy');
   let html = '';
-  if(pair.length){
-    html += `<div class="settle-group"><div class="settle-tag">兩人互相結算</div>${pair.map(lineHTML).join('')}</div>`;
+  if(c.unassigned.count){
+    html += `<div class="settle-note">⚠ 尚有 ${c.unassigned.count} 筆代墊未指定算在誰身上，以下金額暫不含這些款項</div>`;
   }
-  if(proxy.length){
-    const names = [...new Set(proxy.map(t => t.to))];
-    html += `<div class="settle-group"><div class="settle-tag">代墊款項（不參與平分）</div>`
-      + names.map(n => `<div class="settle-sub">${esc(n)} 代墊 <b>${fmt(c.others[n].total)}</b>，兩人各付一半</div>`
-        + proxy.filter(t => t.to === n).map(lineHTML).join('')).join('')
-      + `</div>`;
+  if(c.transfers.length){
+    html += `<div class="settle-group"><div class="settle-tag">兩人互相結算</div>${c.transfers.map(lineHTML).join('')}</div>`;
+  } else if(!c.unassigned.count){
+    html += '<div class="settle-even">雙方花費相等，款項兩平 🎉</div>';
   }
   box.innerHTML = html;
-  btn.disabled = false;
+  btn.disabled = !c.transfers.length || c.unassigned.count > 0;
 }
 
 function renderSticky(expenses, c){
   const bar = $('stickyBar');
   bar.hidden = expenses.length === 0;
   if(!expenses.length) return;
-  $('stickyText').innerHTML = c.transfers.length
+  let html = c.transfers.length
     ? c.transfers.map(t => `<span class="${nameCls(t.from)}">${esc(t.from)}</span>→<span class="${nameCls(t.to)}">${esc(t.to)}</span> ${fmt(t.amount)}`).join('<span class="dot"> · </span>')
-    : '款項兩平 🎉';
+    : (c.unassigned.count ? '' : '款項兩平 🎉');
+  if(c.unassigned.count){
+    html += `${html ? '<span class="dot"> · </span>' : ''}⚠ ${c.unassigned.count} 筆未指定歸屬`;
+  }
+  $('stickyText').innerHTML = html;
 }
 
 function renderBanner(expenses){
@@ -395,10 +442,10 @@ function renderBanner(expenses){
   }
 }
 
-// 其他付款人姓名建議清單（輸入時可快速選取）
+// 代墊人姓名建議清單（輸入時可快速選取）
 function renderOtherNames(){
   const names = new Set();
-  const collect = list => (list || []).forEach(e => { if(!isMember(e.payer)) names.add(payerName(e)); });
+  const collect = list => (list || []).forEach(e => { const p = proxyOf(e); if(p) names.add(p); });
   collect(state.expenses);
   (state.settlements || []).forEach(s => collect(s.expenses));
   $('otherNames').innerHTML = [...names].map(n => `<option value="${esc(n)}"></option>`).join('');
@@ -421,7 +468,7 @@ function renderHistory(){
       <div class="hi-detail" hidden>
         ${s.expenses.slice().sort((a,b) => (a.date > b.date) - (a.date < b.date)).map(e => `
           <div class="hi-row">
-            <span>${esc(dateLabel(e.date))}　${esc(e.item || '（未命名項目）')}・${esc(payerName(e))}${e.method ? '・' + esc(e.method) : ''}</span>
+            <span>${esc(dateLabel(e.date))}　${esc(e.item || '（未命名項目）')}・${esc(whoText(e))}${e.method ? '・' + esc(e.method) : ''}</span>
             <span class="mono">${fmt(e.amount)}</span>
           </div>`).join('')}
       </div>` : '';
@@ -446,7 +493,7 @@ let filterDate = '';
 let filterMethod = '';
 const collapsed = new Set();
 
-function renderDetail(expenses, c){
+function renderDetail(expenses){
   // 篩選選單
   const dates = [...new Set(expenses.map(e => e.date))].sort();
   if(filterDate && !dates.includes(filterDate)) filterDate = '';
@@ -454,11 +501,10 @@ function renderDetail(expenses, c){
     + dates.map(d => `<option value="${esc(d)}"${d === filterDate ? ' selected' : ''}>${esc(dateLabel(d))}</option>`).join('');
 
   const hasNoMethod = expenses.some(e => !e.method);
-  const methodOpts = METHODS.slice();
   if(filterMethod && filterMethod !== '__none' && !METHODS.includes(filterMethod)) filterMethod = '';
   if(filterMethod === '__none' && !hasNoMethod) filterMethod = '';
   $('fltMethod').innerHTML = '<option value="">全部支付方式</option>'
-    + methodOpts.map(m => `<option value="${esc(m)}"${m === filterMethod ? ' selected' : ''}>${esc(m)}</option>`).join('')
+    + METHODS.map(m => `<option value="${esc(m)}"${m === filterMethod ? ' selected' : ''}>${esc(m)}</option>`).join('')
     + (hasNoMethod ? `<option value="__none"${filterMethod === '__none' ? ' selected' : ''}>未填</option>` : '');
 
   const filtered = expenses.filter(e =>
@@ -466,24 +512,42 @@ function renderDetail(expenses, c){
     (!filterMethod || (filterMethod === '__none' ? !e.method : e.method === filterMethod)));
   const isFiltered = !!(filterDate || filterMethod);
   const total = filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const hasUnassigned = filtered.some(isUnassigned);
 
-  // 摘要
+  // 代墊合計：依「代墊人＋算在誰身上」彙總（只是對帳參考，已包含在該成員的付款中）
+  const px = {};
+  filtered.filter(e => isMember(e.payer) && e.proxyName).forEach(e => {
+    const k = e.proxyName + '|' + e.payer;
+    if(!px[k]) px[k] = { name: e.proxyName, owner: e.payer, total: 0 };
+    px[k].total += Number(e.amount) || 0;
+  });
+  const pxList = Object.values(px);
+  const proxyHtml = pxList.length ? `
+    <div class="ds-proxy">
+      <div class="ds-proxy-title">代墊合計（已算入該成員的付款）</div>
+      ${pxList.map(p => `
+        <div class="ds-proxy-row">
+          <span>${esc(p.name)} 代墊</span>
+          <span><b>${fmt(p.total)}</b>　→ 算在 <b class="${nameCls(p.owner)}">${esc(p.owner)}</b></span>
+        </div>`).join('')}
+    </div>` : '';
+
   $('detailSummary').innerHTML = `
     <div class="ds-label">共 ${filtered.length} 筆${isFiltered ? '（已篩選）' : ''}・總額</div>
     <div class="ds-total">${fmt(total)}</div>
-    ${(!isFiltered && expenses.length) ? `<div class="ds-sub">平均每人應分攤 ${fmt(total / MEMBERS.length)}</div>` : ''}`;
+    ${(!isFiltered && expenses.length && !hasUnassigned) ? `<div class="ds-sub">平均每人應分攤 ${fmt(total / MEMBERS.length)}</div>` : ''}
+    ${proxyHtml}`;
 
-  // 依付款人分塊
+  // 依「算在誰身上」分塊；舊版未指定歸屬的紀錄放在最上方提醒
   const byDate = (a, b) => (a.date > b.date) - (a.date < b.date);
-  const otherNames = [...new Set(filtered.filter(e => !isMember(e.payer)).map(payerName))];
-
-  const block = (name, cls, rows) => {
+  const block = (name, cls, rows, showProxy) => {
     const sum = rows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const pxSum = showProxy ? rows.filter(e => e.proxyName).reduce((s, e) => s + (Number(e.amount) || 0), 0) : 0;
     return `
       <details class="pblock ${cls}" data-name="${esc(name)}"${collapsed.has(name) ? '' : ' open'}>
         <summary>
           <span class="pb-name">${esc(name)}</span>
-          <span class="pb-sum">小計 ${fmt(sum)}・${rows.length} 筆</span>
+          <span class="pb-sum">小計 ${fmt(sum)}・${rows.length} 筆${pxSum ? `<small class="pb-proxy">含代墊 ${fmt(pxSum)}</small>` : ''}</span>
         </summary>
         <div class="pb-rows">
           ${rows.length ? rows.slice().sort(byDate).map(e => rowHTML(e, 'block')).join('') : '<div class="pb-empty">沒有紀錄</div>'}
@@ -491,14 +555,13 @@ function renderDetail(expenses, c){
       </details>`;
   };
 
+  const unassignedRows = filtered.filter(isUnassigned);
   const memberBlocks = MEMBERS.map((m, i) =>
-    block(m, 'p' + i, filtered.filter(e => e.payer === m))).join('');
-  const otherBlocks = otherNames.map(n =>
-    block(n, 'pOther', filtered.filter(e => !isMember(e.payer) && payerName(e) === n))).join('');
+    block(m, 'p' + i, filtered.filter(e => e.payer === m), true)).join('');
 
   $('detailBlocks').innerHTML =
-    `<div class="detail-pair">${memberBlocks}</div>` +
-    (otherBlocks ? `<div class="detail-others">${otherBlocks}</div>` : '');
+    (unassignedRows.length ? `<div class="detail-unassigned">${block('尚未指定歸屬', 'pWarn', unassignedRows, false)}</div>` : '') +
+    `<div class="detail-pair">${memberBlocks}</div>`;
 
   // 支付方式小計
   const mSum = {};
@@ -543,29 +606,33 @@ $('roomConfirm').addEventListener('click', () => {
    新增花費
    ============================================================ */
 $('fPayer').addEventListener('change', () => syncOther('fPayer', 'fOtherWrap', 'fOtherName', true));
+$('fOtherName').addEventListener('input', () => autoOwner('fOtherName', 'fOwner'));
 
 $('addBtn').addEventListener('click', () => {
   const date = $('fDate').value || todayStr();
   const item = $('fItem').value.trim();
   const amount = Number($('fAmount').value);
-  const payer = $('fPayer').value;
-  const otherName = $('fOtherName').value.trim();
   const method = getSeg($('fMethod'));
 
   if(!amount || amount <= 0){ $('fAmount').focus(); return; }
-  if(payer === OTHER){
-    if(!otherName){ $('fOtherName').focus(); return; }
-    if(otherNameClash(otherName)){ toast(`「${otherName}」已是平分成員，請直接從付款人選單選取`); return; }
-  }
+  const who = readPayer('f');
+  if(!who) return;
 
-  const exp = { id: newId(), date, item, amount, payer, method };
-  if(payer === OTHER) exp.otherName = otherName;
+  const exp = { id: newId(), date, item, amount, payer: who.payer, method };
+  if(who.proxyName) exp.proxyName = who.proxyName;
 
   state.expenses = state.expenses || [];
   state.expenses.push(exp);
   state.lastBanner = null;
   persist();
-  saveLast({ payer, otherName: payer === OTHER ? otherName : '', method });
+
+  const last = loadLast();
+  saveLast({
+    payer: $('fPayer').value,
+    proxyName: who.proxyName || last.proxyName || '',
+    owner: who.proxyName ? who.payer : (last.owner || ''),
+    method
+  });
 
   $('fItem').value = '';
   $('fAmount').value = '';
@@ -598,9 +665,11 @@ function openEdit(id){
   if(!e) return;
   editingId = id;
   resetDelete();
+  const px = proxyOf(e);
   $('eDate').value = e.date || todayStr();
-  $('ePayer').value = isMember(e.payer) ? e.payer : OTHER;
-  $('eOtherName').value = isMember(e.payer) ? '' : payerName(e);
+  $('ePayer').value = (isMember(e.payer) && !px) ? e.payer : OTHER;
+  $('eOtherName').value = px;
+  setSeg($('eOwner'), isMember(e.payer) ? e.payer : '');
   syncOther('ePayer', 'eOtherWrap', 'eOtherName', false);
   $('eItem').value = e.item || '';
   $('eAmount').value = e.amount;
@@ -626,6 +695,7 @@ function onRowActivate(ev){
 });
 
 $('ePayer').addEventListener('change', () => syncOther('ePayer', 'eOtherWrap', 'eOtherName', true));
+$('eOtherName').addEventListener('input', () => autoOwner('eOtherName', 'eOwner'));
 $('editCancel').addEventListener('click', closeEdit);
 $('editOverlay').addEventListener('click', e => { if(e.target === $('editOverlay')) closeEdit(); });
 
@@ -636,18 +706,14 @@ $('editSave').addEventListener('click', () => {
   const date = $('eDate').value || todayStr();
   const item = $('eItem').value.trim();
   const amount = Number($('eAmount').value);
-  const payer = $('ePayer').value;
-  const otherName = $('eOtherName').value.trim();
   const method = getSeg($('eMethod'));
 
   if(!amount || amount <= 0){ $('eAmount').focus(); return; }
-  if(payer === OTHER){
-    if(!otherName){ $('eOtherName').focus(); return; }
-    if(otherNameClash(otherName)){ toast(`「${otherName}」已是平分成員，請直接從付款人選單選取`); return; }
-  }
+  const who = readPayer('e');
+  if(!who) return;
 
-  const updated = { id: editingId, date, item, amount, payer, method };
-  if(payer === OTHER) updated.otherName = otherName;
+  const updated = { id: editingId, date, item, amount, payer: who.payer, method };
+  if(who.proxyName) updated.proxyName = who.proxyName;
   state.expenses[idx] = updated;
   persist();
   closeEdit();
@@ -695,6 +761,11 @@ $('modalConfirm').addEventListener('click', () => {
 
   const expenses = state.expenses || [];
   const c = calc(expenses);
+  if(c.unassigned.count){
+    $('modalOverlay').classList.remove('show');
+    toast('尚有代墊未指定算在誰身上，請先處理');
+    return;
+  }
   if(!c.transfers.length){ $('modalOverlay').classList.remove('show'); return; }
 
   const p = settleDate.split('-');
@@ -730,8 +801,10 @@ $('stickyBar').addEventListener('click', () => {
    ============================================================ */
 fillPayerSelect($('fPayer'));
 fillPayerSelect($('ePayer'));
-buildSeg($('fMethod'));
-buildSeg($('eMethod'));
+buildSeg($('fMethod'), METHODS);
+buildSeg($('eMethod'), METHODS);
+buildSeg($('fOwner'), MEMBERS);
+buildSeg($('eOwner'), MEMBERS);
 $('fDate').value = todayStr();
 applyLast();
 applyView();

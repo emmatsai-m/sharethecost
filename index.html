@@ -42,6 +42,11 @@
     <span id="settledText"></span>
   </div>
 
+  <div class="assign-warn" id="assignWarn" hidden>
+    <span id="assignWarnText"></span>
+    <button class="warn-btn" id="assignWarnBtn">立即處理</button>
+  </div>
+
   <!-- ================= 首頁 ================= -->
   <main id="viewHome">
 
@@ -57,9 +62,15 @@
           <label for="fPayer">付款人</label>
           <select id="fPayer"></select>
         </div>
-        <div class="field full" id="fOtherWrap" hidden>
-          <label for="fOtherName">其他付款人姓名（代墊，不參與平分）</label>
-          <input type="text" id="fOtherName" list="otherNames" placeholder="例如：小華" autocomplete="off">
+        <div class="proxy-box" id="fOtherWrap" hidden>
+          <div class="field">
+            <label for="fOtherName">代墊人姓名（家人代墊）</label>
+            <input type="text" id="fOtherName" list="otherNames" placeholder="例如：kobe" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>這筆算在誰身上（結算時算他付的）</label>
+            <div class="seg seg-owner" id="fOwner"></div>
+          </div>
         </div>
         <div class="field full">
           <label for="fItem">花費項目</label>
@@ -155,9 +166,15 @@
         <label for="ePayer">付款人</label>
         <select id="ePayer"></select>
       </div>
-      <div class="field full" id="eOtherWrap" hidden>
-        <label for="eOtherName">其他付款人姓名（代墊，不參與平分）</label>
-        <input type="text" id="eOtherName" list="otherNames" autocomplete="off">
+      <div class="proxy-box" id="eOtherWrap" hidden>
+        <div class="field">
+          <label for="eOtherName">代墊人姓名（家人代墊）</label>
+          <input type="text" id="eOtherName" list="otherNames" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>這筆算在誰身上（結算時算他付的）</label>
+          <div class="seg seg-owner" id="eOwner"></div>
+        </div>
       </div>
       <div class="field full">
         <label for="eItem">花費項目</label>
